@@ -1,14 +1,8 @@
-<div align="center">
-
-![DDLORB](app/resources/icon.png)
-
 # DDLORB
 
 **住在桌面边缘的待办球 + 一块小型 DDL 看板。**
 
 深色、常驻、不打扰。任务完成时盖一枚 KO 印章。
-
-</div>
 
 ![任务栏](docs/screenshots/v02-tasks.png)
 
@@ -36,15 +30,9 @@
 | **日历** | 单页滚动：点一天，下面依次是「标注 → 已完成/归档 → 未完成 → 笔记」四组；格子左上角四类形状标记（● 标注 / ■ 已完成 / □ 未完成 / ▬ 笔记），颜色跟随主题 |
 | **设置** | 主题色 + 字体色；顶部标识；悬浮球图标（可拖动裁剪、1–3 倍缩放）；进度环开关；开机自启与桌面快捷方式                                    |
 
-<div align="center">
-
-|                        笔记                        |                          日历                         |                          设置                         |
-| :----------------------------------------------: | :-------------------------------------------------: | :-------------------------------------------------: |
-| <img src="docs/screenshots/v02-notes.png" width="240"> | <img src="docs/screenshots/v02-calendar.png" width="240"> | <img src="docs/screenshots/v02-settings.png" width="240"> |
+![笔记 · 日历 · 设置](docs/screenshots/pages.png)
 
 ![悬浮球（默认外观）](docs/screenshots/v02-ball.png)
-
-</div>
 
 ---
 

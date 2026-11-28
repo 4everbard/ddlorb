@@ -93,8 +93,10 @@ node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.p
 | `../docs/screenshots/v02-calendar.png` | 日历页 |
 | `../docs/screenshots/v02-settings.png` | 设置页 |
 | `../docs/screenshots/v02-ball.png` | 悬浮球（默认外观） |
+| `../docs/screenshots/pages.png` | 笔记 / 日历 / 设置 三张横向拼接（根 README 用，避免在 Markdown 里写 HTML） |
 
-五张图都由 `cdp-shot-current.mjs` 生成（临时 profile + 演示数据，不碰真实数据）。
+五张单图都由 `cdp-shot-current.mjs` 生成（临时 profile + 演示数据，不碰真实数据）；
+`pages.png` 是那三张的拼接图，界面改了之后重新拼接一次。
 
 历史截图（不要当现状）：`panel.png`、`panel-current.png`、`ball.png` 是 **v0.1**；`settings.png`、`font-*.png`、`calendar-*.png`、`notes-*.png`、`tasks-no-groups.png`、`theme-*.png`、`orb-*.png` 等是 **v0.2 过程截图**。
 
