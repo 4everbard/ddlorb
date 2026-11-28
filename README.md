@@ -48,7 +48,7 @@
 **暂未发布公开安装包**（正在整理首个公开版本）。打包版是免安装的便携 zip：  
 解压后双击 `DDLORB.exe`，不需要管理员权限。
 
-从源码运行：
+从源码运行（在**仓库根目录**打开终端，也就是能看到 `README.md` 和 `app/` 的那一层）：
 
 ```powershell
 cd app
@@ -90,7 +90,8 @@ ddlorb/
 └─ LICENSE
 ```
 
-改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)，下面的命令都在 `app/` 目录里执行：
+改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)。
+同样在**仓库根目录**执行；如果你上一节已经 `cd app` 进来了，**跳过第一行**：
 
 ```powershell
 cd app
