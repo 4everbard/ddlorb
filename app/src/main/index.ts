@@ -6,7 +6,6 @@ import {
   nativeImage,
   ipcMain,
   screen,
-  globalShortcut,
   dialog,
   shell
 } from 'electron'
@@ -121,7 +120,6 @@ const BALL_ORB_SIZE = 86
 const PANEL_WIDTH = 420
 const PANEL_HEIGHT = 680
 // v0.2 §3.5: two fixed sizes only — no free resizing.
-const PANEL_SHORTCUT = 'CommandOrControl+Shift+Space'
 // A distinct dev AUMID keeps the dev login-item Run value from overwriting the
 // packaged `com.ddlorb.app` entry (Electron uses the AUMID as the value
 // name by default).
@@ -647,7 +645,6 @@ function currentAppStatus(): AppStatus {
     panelVisible: Boolean(
       panelWindow && !panelWindow.isDestroyed() && panelWindow.isVisible()
     ),
-    shortcutRegistered: globalShortcut.isRegistered(PANEL_SHORTCUT),
     updateStatus: updateResult?.status ?? 'idle',
     latestVersion: updateResult?.latestVersion ?? null,
     updateFeedConfigured: Boolean(UPDATE_FEED_URL),
@@ -873,7 +870,6 @@ function trayTemplate(): MenuItemConstructorOptions[] {
   const items: MenuItemConstructorOptions[] = [
     {
       label: model.openPanel,
-      accelerator: PANEL_SHORTCUT,
       click: () => openPanel()
     },
     {
@@ -956,7 +952,7 @@ function refreshTrayMenu(): void {
     )
     tray.setContextMenu(Menu.buildFromTemplate(trayTemplate()))
   } catch (error) {
-    // A bad menu rebuild must not affect the panel / shortcut either.
+    // A bad menu rebuild must not affect the panel or the ball either.
     debug(`tray menu refresh failed: ${String(error)}`)
   }
 }
@@ -1293,7 +1289,7 @@ function createTray(): void {
     debug('tray created')
   } catch (error) {
     // A missing tray icon (or a shell that refuses one) must never take down
-    // the panel, the ball, or Ctrl+Shift+Space.
+    // the panel or the ball.
     try {
       tray?.destroy()
     } catch {
@@ -1398,23 +1394,12 @@ app.whenReady().then(() => {
   }
   registerIpc(store, settingsStore)
 
-  // Register the global shortcut before the tray: a broken tray must never
-  // take the shortcut down with it.
-  const shortcutRegistered = globalShortcut.register(
-    PANEL_SHORTCUT,
-    () => {
-      if (panelWindow?.isVisible()) closePanel()
-      else openPanel()
-    }
-  )
-  debug(`global shortcut registered=${shortcutRegistered}`)
-
   createBallWindow(settingsStore)
   createPanelWindow()
   try {
     createTray()
   } catch (error) {
-    // A missing tray icon must not take down the ball/panel or the shortcut.
+    // A missing tray icon must not take down the ball or the panel.
     debug(`tray failed: ${String(error)}`)
   }
   debug('windows + tray created')
@@ -1500,7 +1485,6 @@ app.on('before-quit', () => {
     clearTimeout(updateInitialTimer)
     updateInitialTimer = null
   }
-  globalShortcut.unregisterAll()
 })
 
 app.on('quit', () => {

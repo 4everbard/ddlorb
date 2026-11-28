@@ -3,7 +3,7 @@
  *
  * Keeping labels and checked flags out of `Menu.buildFromTemplate` makes the
  * menu state testable without creating a real `Tray` (which can fail on some
- * Windows shells and must never take down the panel or the shortcut).
+ * Windows shells and must never take down the panel or the ball).
  */
 
 export type TrayStateInput = {

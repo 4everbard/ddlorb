@@ -81,3 +81,4 @@
   - **术语统一**：日历里“给某一天写一条内容”的功能一律叫**标注**（卡片标题、按钮、aria、提示都已是 `标注`）；**标记**只指日期左上角的点 / 形状。设置页的「圆形标记」改成「圆形标识」，避免和日历标记混淆；README 同步。
   - **版本 0.2.1**：`package.json` / header 从 0.2.0 bump 到 0.2.1，重新生成全部截图。
   - **打包**：`pnpm dist` 生成 `release/DDLORB-0.2.1-win.zip`（2026-11-28 20:13，155,405,719 bytes，SHA256 `CE76C15D…D7D749`），80 项，含 `DDLORB.exe` / `resources/app.asar`，无 `tasks.json` / `settings.json` / `data/`。打包版冒烟 `packaged=true` / `trayCreated=true` / header `v0.2.1` / 首启空 board；zip 不进 git。
+  - **去掉全局快捷键**：`Ctrl+Shift+Space` 实际用得很少，删掉 `globalShortcut` 的注册与注销、托盘「打开面板」的 accelerator，以及 `AppStatus.shortcutRegistered` 字段；相关注释同步改掉。托盘菜单的「打开面板」仍然可用。

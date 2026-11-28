@@ -12,7 +12,6 @@ export type AppStatus = {
   trayCreated: boolean
   ballVisible: boolean
   panelVisible: boolean
-  shortcutRegistered: boolean
   updateStatus: 'idle' | 'disabled' | 'up-to-date' | 'available' | 'error'
   latestVersion: string | null
   updateFeedConfigured: boolean
