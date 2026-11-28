@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
-  "downloadUrl": "https://example.com/mikuboard-0.2.0-win.zip",
+  "version": "0.2.1",
+  "downloadUrl": "https://example.com/ddlorb-0.2.1-win.zip",
   "notes": "downloadUrl 必须是【公开可匿名访问】的直链：私有 GitHub 仓库 / Releases 匿名打不开，会 404。可用公开仓库的 Release、公开网盘直链或对象存储。"
 }
