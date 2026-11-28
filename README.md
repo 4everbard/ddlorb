@@ -1,8 +1,10 @@
 # DDLORB
 
+v0.2.1
+
 ## 它是什么
 
-**放置在桌面边缘的悬浮球**（直径 86px）**+ 一块小型 DDL 看板**（420×680）。
+**放置在桌面边缘的悬浮球**（直径 86px）+ **一块小型 DDL 看板**（420×680）。
 
 深色、常驻、不打扰。
 
@@ -27,9 +29,7 @@
 
 ## 下载与安装
 
-**暂未发布可下载的版本**，正在整理首个公开版本。
-
-发布后会是一个便携 zip：解压，双击 `DDLORB.exe`。
+**暂未发布**；发布后会是一个便携 zip，解压双击 `DDLORB.exe` 即可。
 
 > 应用没有代码签名，所以首次运行时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，  
 > 点**「更多信息 → 仍要运行」**即可。
@@ -58,6 +58,8 @@ pnpm start
 | 设置                | `%APPDATA%\DDLORB\settings.json`   |
 | 自定义球心             | `%APPDATA%\DDLORB\orb.<ext>`       |
 
+卸载：删掉程序目录，再删 `%APPDATA%\DDLORB` 即可。如果开过开机自启，先在托盘里关掉——它会清掉对应的注册项。
+
 ---
 
 ## 开发
@@ -68,7 +70,7 @@ ddlorb/
 │  ├─ src/              # 源码：main / preload / renderer / shared
 │  ├─ scripts/          # 启动 / 测试 / 截图脚本
 │  ├─ release/          # 打包产物（zip，不进 git）
-│  └─ README.md         # 构建、测试、数据位置、已知限制
+│  └─ README.md         # 构建、测试、数据位置、限制
 ├─ docs/                # 架构说明、截图、标志源文件
 └─ LICENSE
 ```
@@ -87,7 +89,7 @@ pnpm typecheck  # 类型检查，只检查不改文件
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。
 
 - 整体架构与数据流：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- 构建与已知限制：[app/README.md](app/README.md)
+- 构建与限制：[app/README.md](app/README.md)
 - 关键技术决策：[app/DECISIONS.md](app/DECISIONS.md)
 
 ---
@@ -96,7 +98,7 @@ pnpm typecheck  # 类型检查，只检查不改文件
 
 - **提醒你**：没有通知、没有推送、没有红点。
 - **跨平台**：目前只有 Windows。
-- **同步或多端**：没有账号、没有云、没有遥测，数据是本地一个 JSON 文件，要同步自己同步那个文件。
+- **同步或多端**：没有账号、没有云、没有遥测，数据是本地文件，要同步自己同步那几个文件。
 
 ---
 

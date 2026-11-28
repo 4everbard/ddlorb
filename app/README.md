@@ -70,7 +70,7 @@ node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.p
 
 主题色 / 字体色在渲染层按固定公式派生 `--accent* / --bg / --surface* / --text*` 写到 `<html>`；字段为 `null` 时使用 `styles.css` 的默认值。
 
-## 已知限制
+## 它不能做的
 
 - `pnpm dev` 在本机不可用，用 `pnpm build && pnpm start`。
 - `pnpm dist` 生成 `release/DDLORB-<version>-win.zip`（zip 不进 git）；执行前确认版本号，发版后再更新 Gist 的下载链接。
