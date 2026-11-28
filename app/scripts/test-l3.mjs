@@ -8,6 +8,7 @@ const {
   loginItemOptions
 } = require('../.tmp/store-test/main/login-item.js')
 const { buildTrayMenuModel } = require('../.tmp/store-test/main/tray-state.js')
+const { fitPanelToWorkArea } = require('../.tmp/store-test/shared/panel-fit.js')
 
 // 1. Packaged builds register the app executable with no extra arguments.
 const packagedTarget = {
@@ -138,5 +139,29 @@ const devMenu = buildTrayMenuModel({
 assert.equal(devMenu.ball.checked, false)
 assert.equal(devMenu.loginItem.checked, false)
 assert.equal(devMenu.loginItem.label, '开机自启（dev）')
+
+// 4. Panel geometry: the window is laid out at 420x680, but it must never be
+//    placed outside a work area that is smaller than that (small or high-DPI
+//    screens would otherwise push the title bar off the top of the screen).
+assert.deepEqual(
+  fitPanelToWorkArea({ x: 0, y: 0, width: 1920, height: 1040 }),
+  { width: 420, height: 680 }
+)
+
+// 1366x768 at 125% scaling leaves about 614 DIP of height.
+assert.deepEqual(
+  fitPanelToWorkArea({ x: 0, y: 0, width: 1093, height: 614 }),
+  { width: 420, height: 590 }
+)
+
+// A narrow screen shrinks the width as well, and the floor keeps it usable.
+assert.deepEqual(
+  fitPanelToWorkArea({ x: 0, y: 0, width: 800, height: 600 }),
+  { width: 420, height: 576 }
+)
+assert.deepEqual(
+  fitPanelToWorkArea({ x: 0, y: 0, width: 240, height: 300 }),
+  { width: 240, height: 320 }
+)
 
 console.log('l3 tests passed')

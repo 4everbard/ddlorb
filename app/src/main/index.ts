@@ -39,6 +39,7 @@ import { createUpdateStateStore } from './update-state'
 import { UPDATE_FEED_URL } from './update-config'
 import type { AppStatus } from '../shared/app'
 import type { BoardData } from '../shared/tasks'
+import { PANEL_DESIGN, fitPanelToWorkArea } from '../shared/panel-fit'
 import type { UpdateCheckResult } from '../shared/update'
 
 // Oray / some remote-desktop display drivers make Chromium's GPU process
@@ -117,8 +118,8 @@ const TRAY_ICON =
 const APP_ID = 'com.ddlorb.app'
 const BALL_SIZE = 112
 const BALL_ORB_SIZE = 86
-const PANEL_WIDTH = 420
-const PANEL_HEIGHT = 680
+const PANEL_WIDTH = PANEL_DESIGN.width
+const PANEL_HEIGHT = PANEL_DESIGN.height
 // v0.2 §3.5: two fixed sizes only — no free resizing.
 // A distinct dev AUMID keeps the dev login-item Run value from overwriting the
 // packaged `com.ddlorb.app` entry (Electron uses the AUMID as the value
@@ -547,23 +548,33 @@ function createPanelWindow(): void {
 function positionPanel(): void {
   if (!ballWindow || !panelWindow) return
   const ball = ballWindow.getBounds()
-  const panel = panelWindow.getBounds()
   const area = screen.getDisplayNearestPoint({
     x: ball.x + ball.width / 2,
     y: ball.y + ball.height / 2
   }).workArea
 
+  // The panel is laid out at 420x680, but a small or high-DPI screen can have a
+  // work area shorter than that. Capping the window keeps the title bar and the
+  // close button on screen; the panel body scrolls when it is squeezed.
+  const { width, height } = fitPanelToWorkArea(area)
+
   const spaceRight = area.x + area.width - (ball.x + ball.width)
   const left =
-    spaceRight >= panel.width + 16
+    spaceRight >= width + 16
       ? ball.x + ball.width + 12
-      : Math.max(area.x + 12, ball.x - panel.width - 12)
+      : Math.max(area.x + 12, ball.x - width - 12)
   const top = Math.min(
     Math.max(area.y + 12, ball.y - 180),
-    area.y + area.height - panel.height - 12
+    area.y + area.height - height - 12
   )
 
-  panelWindow.setPosition(Math.round(left), Math.round(top))
+  panelWindow.setBounds({
+    x: Math.round(left),
+    y: Math.round(top),
+    width,
+    height
+  })
+  debug(`panel bounds ${Math.round(left)},${Math.round(top)} ${width}x${height}`)
 }
 
 function openPanel(): void {
