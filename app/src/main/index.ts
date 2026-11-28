@@ -1,0 +1,1355 @@
+import {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  nativeImage,
+  ipcMain,
+  screen,
+  globalShortcut,
+  dialog,
+  shell
+} from 'electron'
+import type { MenuItemConstructorOptions, WebContents } from 'electron'
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
+import { dirname, extname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+
+import { createTaskStore, type TaskStore } from './data-store'
+import { createSettingsStore, type SettingsStore } from './settings-store'
+import type { Settings } from '../shared/settings'
+import {
+  createLoginItemController,
+  type LoginItemController
+} from './login-item'
+import { buildTrayMenuModel } from './tray-state'
+import { checkUpdateFeed } from './update-check'
+import { createUpdateStateStore } from './update-state'
+import { UPDATE_FEED_URL } from './update-config'
+import type { AppStatus } from '../shared/app'
+import type { BoardData } from '../shared/tasks'
+import type { UpdateCheckResult } from '../shared/update'
+
+// Oray / some remote-desktop display drivers make Chromium's GPU process
+// crash before app.whenReady(). A small tray UI does not need GPU rendering.
+app.disableHardwareAcceleration()
+
+const DEBUG = process.env.MIKUBOARD_DEBUG === '1'
+const DEBUG_LOG = join(process.cwd(), 'design', 'dev', 'main-debug.log')
+function debug(message: string): void {
+  if (!DEBUG) return
+  try {
+    appendFileSync(DEBUG_LOG, `${new Date().toISOString()} ${message}\n`)
+  } catch {
+    // Logging must never break startup.
+  }
+}
+
+process.on('uncaughtException', (error) => {
+  debug(`uncaughtException ${error.stack ?? error.message}`)
+})
+process.on('unhandledRejection', (reason) => {
+  debug(`unhandledRejection ${String(reason)}`)
+})
+
+/**
+ * Login-item launches cannot inherit the dev launcher's environment, so the
+ * dev registration passes the profile as a Chromium-style switch instead.
+ */
+function userDataFromArgv(argv: string[]): string | null {
+  const prefix = '--mikuboard-user-data='
+  for (const arg of argv) {
+    if (arg.startsWith(prefix) && arg.length > prefix.length) {
+      return arg.slice(prefix.length)
+    }
+  }
+  return null
+}
+
+const userDataOverride =
+  process.env.MIKUBOARD_USER_DATA ?? userDataFromArgv(process.argv)
+if (userDataOverride) {
+  try {
+    mkdirSync(userDataOverride, { recursive: true })
+    app.setPath('userData', userDataOverride)
+    debug(`userData=${userDataOverride}`)
+  } catch (error) {
+    debug(`userData override failed: ${String(error)}`)
+  }
+}
+
+const TRAY_ICON =
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABtklEQVR4nO2bMVbEMAxEpXnchioFBW/rbek5B+fgHPTbUvO2oKDiPPCoySaOrRk7sX+ZTTQa2YkSZ2M2GAwGg35xpdjjx/tP6r7X01mSm7dkukYxvFXTqmL4XoyzCgHboflIPezRfKSu106g9imBI5gvyQdKMTY5eUEhomRrfrDOwZFGPydPZwRd4+vp+eZv0+VN2hlcZX7JNLMYa0WACcgxX3LcFpw5+pEGSmbD0iyAkYgePdZsACMoK1lGXByh7a2x5APRYuwLV3R8RAZTXLWjde5qTf+X789/217vH2h6f37mugGsAnPml7YzgXparplMLULUaQATkmpOORNgnQPrHFjnwDoHSrHUPs+8H6AVYEp8XF0zl2o+auUIVoFbJpUjv3orfD2dnXk7rDZ7a1EEkSKRC5oqHVgw7CJEx0cLf1NhI18TnEizgBEXRiI6WVZRPWWn0m5Q8uhaaryJFyNTpglFV/HUHbt+N7jHZfLUDgZG0NpsyRPWOdh6QOuzYGt+UIioyMkLSjEmufl4hHjN7lA6EGghiZq6iElFX4QoPTcC3X4vMEeXX4zs6ZuhwWAwsJ75BciByU2Dw8F6AAAAAElFTkSuQmCC'
+
+const APP_ID = 'com.ddlorb.app'
+const BALL_SIZE = 112
+const BALL_ORB_SIZE = 86
+const PANEL_WIDTH = 420
+const PANEL_HEIGHT = 680
+// v0.2 §3.5: two fixed sizes only — no free resizing.
+const PANEL_SHORTCUT = 'CommandOrControl+Shift+Space'
+// A distinct dev AUMID keeps the dev login-item Run value from overwriting the
+// packaged `com.ddlorb.app` entry (Electron uses the AUMID as the value
+// name by default).
+const APP_USER_MODEL_ID = app.isPackaged ? APP_ID : `${APP_ID}.dev`
+
+let ballWindow: BrowserWindow | null = null
+let panelWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let loginItem: LoginItemController | null = null
+let updateResult: UpdateCheckResult | null = null
+let updateStateStore: ReturnType<typeof createUpdateStateStore> | null = null
+let updateTimer: ReturnType<typeof setInterval> | null = null
+let updateInitialTimer: ReturnType<typeof setTimeout> | null = null
+let isQuitting = false
+let dragOrigin: { x: number; y: number } | null = null
+let dragWindowOrigin: {
+  x: number
+  y: number
+  width: number
+  height: number
+} | null = null
+let dragMoved = false
+let dragLastPosition: { x: number; y: number } | null = null
+let ballHoverTimer: ReturnType<typeof setInterval> | null = null
+let archiveTimer: ReturnType<typeof setInterval> | null = null
+let ballDragTimer: ReturnType<typeof setInterval> | null = null
+let ballDragWatchdog: ReturnType<typeof setTimeout> | null = null
+let panelRevealTimer: ReturnType<typeof setTimeout> | null = null
+let ballIgnoring = true
+let ballDragging = false
+
+const BALL_HIT_RADIUS = BALL_SIZE / 2
+
+debug(
+  `boot electron=${process.versions.electron} node=${process.versions.node} argv=${process.argv.join(' ')}`
+)
+
+// Dev runs use the detached launcher, which skips the single-instance lock so
+// a stale packaged/dev process cannot block local testing. Production keeps it.
+const hasLock =
+  process.env.MIKUBOARD_DEV === '1' ? true : app.requestSingleInstanceLock()
+debug(`singleInstanceLock=${hasLock}`)
+if (!hasLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (panelWindow) openPanel()
+  })
+}
+
+app.setAppUserModelId(APP_USER_MODEL_ID)
+debug(`appUserModelId=${APP_USER_MODEL_ID}`)
+
+function preloadPath(): string {
+  return join(__dirname, '../preload/index.js')
+}
+
+function loadWindow(win: BrowserWindow, role: 'ball' | 'panel'): void {
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  if (devUrl) {
+    const url = new URL(devUrl)
+    url.searchParams.set('win', role)
+    void win.loadURL(url.toString())
+  } else {
+    void win.loadFile(join(__dirname, '../renderer/index.html'), {
+      query: { win: role }
+    })
+  }
+}
+
+function primaryWorkArea() {
+  return screen.getPrimaryDisplay().workArea
+}
+
+/**
+ * Union of every display's work area. Dragging must not be clamped to the
+ * display nearest the cursor: at a monitor boundary that clamp creates an
+ * invisible wall and can push the ball back the other way.
+ */
+function allWorkAreas(): {
+  x: number
+  y: number
+  width: number
+  height: number
+} {
+  const displays = screen.getAllDisplays()
+  const left = Math.min(...displays.map((display) => display.workArea.x))
+  const top = Math.min(...displays.map((display) => display.workArea.y))
+  const right = Math.max(
+    ...displays.map(
+      (display) => display.workArea.x + display.workArea.width
+    )
+  )
+  const bottom = Math.max(
+    ...displays.map(
+      (display) => display.workArea.y + display.workArea.height
+    )
+  )
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+/**
+ * Transparent padding around the visible orb. Letting this padding go past the
+ * work-area edge is what makes the orb itself (not its invisible window) touch
+ * the screen edge.
+ */
+function ballInset(width: number, height: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: Math.max(0, Math.round((width - BALL_ORB_SIZE) / 2)),
+    y: Math.max(0, Math.round((height - BALL_ORB_SIZE) / 2))
+  }
+}
+
+function applyBallIgnore(ignore: boolean): void {
+  if (!ballWindow || ballWindow.isDestroyed()) return
+  if (ballIgnoring === ignore) return
+  ballIgnoring = ignore
+  if (ignore) {
+    ballWindow.setIgnoreMouseEvents(true, { forward: true })
+  } else {
+    ballWindow.setIgnoreMouseEvents(false)
+  }
+  debug(`ball ignore=${ignore}`)
+}
+
+/** True when the real cursor is within the ball's clickable circle. */
+function isCursorInsideBall(): boolean {
+  if (!ballWindow || ballWindow.isDestroyed()) return false
+  const cursor = screen.getCursorScreenPoint()
+  const bounds = ballWindow.getBounds()
+  const centerX = bounds.x + bounds.width / 2
+  const centerY = bounds.y + bounds.height / 2
+  const radius = Math.min(
+    BALL_HIT_RADIUS,
+    bounds.width / 2,
+    bounds.height / 2
+  )
+  return (
+    Math.hypot(cursor.x - centerX, cursor.y - centerY) <= radius
+  )
+}
+
+function stopBallDragLoop(): void {
+  if (ballDragTimer) {
+    clearInterval(ballDragTimer)
+    ballDragTimer = null
+  }
+}
+
+/**
+ * Move the ball from the main process instead of relying on renderer
+ * pointermove events. On Oray / some Windows display drivers those events stop
+ * arriving as soon as the window starts moving under the cursor, which made
+ * the icon appear frozen. Polling the real cursor also keeps the movement
+ * consistent at different DPI scales.
+ */
+function startBallDragLoop(): void {
+  stopBallDragLoop()
+  ballDragTimer = setInterval(() => {
+    if (
+      !ballWindow ||
+      ballWindow.isDestroyed() ||
+      !ballDragging ||
+      !dragOrigin ||
+      !dragWindowOrigin
+    ) {
+      return
+    }
+
+    const cursor = screen.getCursorScreenPoint()
+    const dx = cursor.x - dragOrigin.x
+    const dy = cursor.y - dragOrigin.y
+    if (Math.abs(dx) + Math.abs(dy) > 3 && !dragMoved) {
+      dragMoved = true
+      // A real drag should collapse the panel; a simple click must leave it
+      // alone so the click handler can toggle it.
+      closePanel()
+    }
+    if (!dragMoved) return
+
+    const area = allWorkAreas()
+    const bounds = ballWindow.getBounds()
+    const width = BALL_SIZE
+    const height = BALL_SIZE
+    const inset = ballInset(width, height)
+    const x = Math.round(
+      Math.max(
+        area.x - inset.x,
+        Math.min(
+          dragWindowOrigin.x + dx,
+          area.x + area.width - width + inset.x
+        )
+      )
+    )
+    const y = Math.round(
+      Math.max(
+        area.y - inset.y,
+        Math.min(
+          dragWindowOrigin.y + dy,
+          area.y + area.height - height + inset.y
+        )
+      )
+    )
+
+    if (dragLastPosition?.x === x && dragLastPosition?.y === y) return
+    dragLastPosition = { x, y }
+    // Keep the window at its fixed logical size. Some Windows/DPI
+    // combinations resize a frameless transparent window when it moves, which
+    // shifts the visible orb and makes the drag feel like it is drifting.
+    if (
+      Math.abs(bounds.width - width) > 2 ||
+      Math.abs(bounds.height - height) > 2
+    ) {
+      ballWindow.setBounds({ x, y, width, height })
+    } else {
+      ballWindow.setPosition(x, y)
+    }
+  }, 16)
+}
+
+/**
+ * The renderer's forwarded mousemove is not reliable on every Windows display
+ * driver (Oray here). Poll the real cursor so the ball becomes clickable when
+ * the pointer enters the visible circle, and click-through everywhere else.
+ */
+function startBallHoverPolling(): void {
+  if (ballHoverTimer) return
+  ballHoverTimer = setInterval(() => {
+    if (!ballWindow || ballWindow.isDestroyed() || !ballWindow.isVisible()) {
+      return
+    }
+    if (ballDragging) {
+      // Stay interactive while dragging, including if pointerup is lost.
+      applyBallIgnore(false)
+      return
+    }
+    const inside = isCursorInsideBall()
+    if (ballIgnoring === inside) {
+      const cursor = screen.getCursorScreenPoint()
+      debug(
+        `ball hover cursor=${cursor.x},${cursor.y} bounds=${JSON.stringify(
+          ballWindow.getBounds()
+        )} inside=${inside}`
+      )
+    }
+    applyBallIgnore(!inside)
+  }, 50)
+}
+
+function createBallWindow(): void {
+  const area = primaryWorkArea()
+  ballWindow = new BrowserWindow({
+    width: BALL_SIZE,
+    height: BALL_SIZE,
+    x: area.x + area.width - BALL_SIZE - 24,
+    y: area.y + Math.round(area.height * 0.42),
+    icon: appIconPath(),
+    transparent: true,
+    frame: false,
+    // Windows: WS_THICKFRAME is what gives frameless transparent windows
+    // a rectangular native shadow. Disable it so only the CSS round shadow remains.
+    thickFrame: false,
+    roundedCorners: false,
+    resizable: false,
+    movable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false,
+    show: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: preloadPath(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+
+  ballWindow.setAlwaysOnTop(true, 'screen-saver')
+  ballWindow.setIgnoreMouseEvents(true, { forward: true })
+  loadWindow(ballWindow, 'ball')
+  startBallHoverPolling()
+
+  ballWindow.webContents.on('did-fail-load', (_event, code, description) => {
+    debug(`ball did-fail-load ${code} ${description}`)
+  })
+  ballWindow.once('ready-to-show', () => {
+    debug('ball ready-to-show')
+    ballWindow?.showInactive()
+  })
+
+  ballWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault()
+      ballWindow?.hide()
+    }
+  })
+
+  // Keep the tray checkbox honest even if the ball is shown / hidden by
+  // something other than the tray menu.
+  ballWindow.on('show', () => refreshTrayMenu())
+  ballWindow.on('hide', () => refreshTrayMenu())
+}
+
+function createPanelWindow(): void {
+  panelWindow = new BrowserWindow({
+    width: PANEL_WIDTH,
+    height: PANEL_HEIGHT,
+    show: false,
+    icon: appIconPath(),
+    transparent: true,
+    frame: false,
+    thickFrame: false,
+    roundedCorners: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: preloadPath(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+
+  panelWindow.setAlwaysOnTop(true, 'screen-saver')
+  panelWindow.webContents.on('did-fail-load', (_event, code, description) => {
+    debug(`panel did-fail-load ${code} ${description}`)
+  })
+  loadWindow(panelWindow, 'panel')
+
+  panelWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault()
+      panelWindow?.hide()
+    }
+  })
+
+  panelWindow.webContents.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      panelWindow?.hide()
+    }
+  })
+}
+
+function positionPanel(): void {
+  if (!ballWindow || !panelWindow) return
+  const ball = ballWindow.getBounds()
+  const panel = panelWindow.getBounds()
+  const area = screen.getDisplayNearestPoint({
+    x: ball.x + ball.width / 2,
+    y: ball.y + ball.height / 2
+  }).workArea
+
+  const spaceRight = area.x + area.width - (ball.x + ball.width)
+  const left =
+    spaceRight >= panel.width + 16
+      ? ball.x + ball.width + 12
+      : Math.max(area.x + 12, ball.x - panel.width - 12)
+  const top = Math.min(
+    Math.max(area.y + 12, ball.y - 180),
+    area.y + area.height - panel.height - 12
+  )
+
+  panelWindow.setPosition(Math.round(left), Math.round(top))
+}
+
+function openPanel(): void {
+  if (!panelWindow) return
+  debug('openPanel')
+  if (panelWindow.isVisible()) {
+    panelWindow.focus()
+    return
+  }
+  if (panelRevealTimer) {
+    clearTimeout(panelRevealTimer)
+    panelRevealTimer = null
+  }
+  positionPanel()
+  // A transparent window can flash its default surface on the first show.
+  // Present one fully transparent frame, then reveal the already-painted
+  // panel; 30 ms is below perception but enough for the compositor.
+  try {
+    panelWindow.setOpacity(0)
+  } catch {
+    // Opacity is a Windows/macOS nicety; never block opening the panel.
+  }
+  panelWindow.show()
+  panelWindow.focus()
+  panelRevealTimer = setTimeout(() => {
+    panelRevealTimer = null
+    if (panelWindow && !panelWindow.isDestroyed()) {
+      try {
+        panelWindow.setOpacity(1)
+      } catch {
+        // ignore
+      }
+    }
+  }, 30)
+}
+
+function closePanel(): void {
+  debug('closePanel')
+  if (panelRevealTimer) {
+    clearTimeout(panelRevealTimer)
+    panelRevealTimer = null
+  }
+  panelWindow?.hide()
+  // Leave the next open at full opacity; openPanel starts from 0 again.
+  try {
+    panelWindow?.setOpacity(1)
+  } catch {
+    // ignore
+  }
+}
+
+function togglePanel(): void {
+  if (!panelWindow) return
+  if (panelWindow.isVisible()) closePanel()
+  else openPanel()
+}
+
+function isBallVisible(): boolean {
+  return Boolean(
+    ballWindow && !ballWindow.isDestroyed() && ballWindow.isVisible()
+  )
+}
+
+function setBallVisible(visible: boolean): boolean {
+  if (!ballWindow || ballWindow.isDestroyed()) return false
+  if (visible) ballWindow.showInactive()
+  else ballWindow.hide()
+  refreshTrayMenu()
+  debug(`ball visible=${visible}`)
+  return isBallVisible()
+}
+
+function currentAppStatus(): AppStatus {
+  return {
+    packaged: app.isPackaged,
+    loginItemEnabled: loginItem?.isEnabled() ?? false,
+    trayCreated: Boolean(tray),
+    ballVisible: isBallVisible(),
+    panelVisible: Boolean(
+      panelWindow && !panelWindow.isDestroyed() && panelWindow.isVisible()
+    ),
+    shortcutRegistered: globalShortcut.isRegistered(PANEL_SHORTCUT),
+    updateStatus: updateResult?.status ?? 'idle',
+    latestVersion: updateResult?.latestVersion ?? null,
+    updateFeedConfigured: Boolean(UPDATE_FEED_URL),
+    lastUpdateCheck: updateResult?.checkedAt ?? null
+  }
+}
+
+function updateAvailable(): boolean {
+  return updateResult?.status === 'available' && Boolean(updateResult.downloadUrl)
+}
+
+function openUpdateDownload(): void {
+  const url = updateResult?.downloadUrl
+  if (!url) return
+  void shell.openExternal(url).catch((error) => {
+    debug(`open update download failed: ${String(error)}`)
+  })
+}
+
+async function promptUpdate(result: UpdateCheckResult): Promise<void> {
+  if (
+    process.env.MIKUBOARD_UPDATE_NO_DIALOG === '1' ||
+    !result.latestVersion
+  ) {
+    return
+  }
+  const detail = [result.notes, result.downloadUrl]
+    .filter((value): value is string => Boolean(value))
+    .join('\n\n')
+  const response = await dialog.showMessageBox({
+    type: 'info',
+    title: 'DDLORB 有新版本',
+    message: `发现新版本 v${result.latestVersion}，当前 v${result.currentVersion}。`,
+    detail,
+    buttons: ['去下载', '稍后'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true
+  })
+  if (response.response === 0) openUpdateDownload()
+}
+
+async function runUpdateCheck(
+  manual: boolean,
+  prompt: boolean
+): Promise<UpdateCheckResult> {
+  const currentVersion = app.getVersion()
+  let result: UpdateCheckResult
+  if (!UPDATE_FEED_URL) {
+    result = {
+      status: 'disabled',
+      currentVersion,
+      latestVersion: null,
+      downloadUrl: null,
+      notes: null,
+      error: null,
+      checkedAt: new Date().toISOString(),
+      feedConfigured: false
+    }
+  } else {
+    result = await checkUpdateFeed({
+      feedUrl: UPDATE_FEED_URL,
+      currentVersion
+    })
+  }
+
+  updateResult = result
+  const state = updateStateStore?.load()
+  updateStateStore?.save({
+    promptedVersion: state?.promptedVersion ?? null,
+    lastCheckAt: result.checkedAt
+  })
+  refreshTrayMenu()
+  debug(
+    `update check status=${result.status} latest=${result.latestVersion ?? '-'} manual=${manual}`
+  )
+
+  if (!prompt) return result
+
+  if (result.status === 'available' && result.latestVersion) {
+    const alreadyPrompted = state?.promptedVersion === result.latestVersion
+    if (manual || !alreadyPrompted) {
+      await promptUpdate(result)
+      updateStateStore?.save({
+        promptedVersion: result.latestVersion,
+        lastCheckAt: result.checkedAt
+      })
+    }
+    return result
+  }
+
+  if (manual && process.env.MIKUBOARD_UPDATE_NO_DIALOG !== '1') {
+    const message =
+      result.status === 'disabled'
+        ? '还没有配置更新源。'
+        : result.status === 'error'
+          ? `检查更新失败：${result.error ?? '未知错误'}`
+          : `已经是最新版本 v${result.currentVersion}。`
+    await dialog.showMessageBox({
+      type: result.status === 'error' ? 'error' : 'info',
+      title: 'DDLORB 检查更新',
+      message,
+      buttons: ['好'],
+      noLink: true
+    })
+  }
+  return result
+}
+
+function createDesktopShortcut(): boolean {
+  try {
+    const target = process.execPath
+    const packaged = app.isPackaged
+    const args = packaged ? '' : `"${app.getAppPath()}"`
+    const cwd = packaged ? dirname(target) : app.getAppPath()
+    const shortcutPath = join(app.getPath('desktop'), 'DDLORB.lnk')
+    const iconPath = shortcutIconPath()
+
+    // WScript.Shell writes IconLocation reliably. Electron's
+    // shell.writeShortcutLink can create a .lnk with an empty icon on some
+    // Windows shells, which falls back to the square exe icon.
+    const script = `
+$ws = New-Object -ComObject WScript.Shell
+$s = $ws.CreateShortcut($env:MIKUBOARD_SHORTCUT_PATH)
+$s.TargetPath = $env:MIKUBOARD_SHORTCUT_TARGET
+$s.Arguments = $env:MIKUBOARD_SHORTCUT_ARGS
+$s.WorkingDirectory = $env:MIKUBOARD_SHORTCUT_CWD
+$s.Description = 'DDLORB'
+$s.IconLocation = $env:MIKUBOARD_SHORTCUT_ICON
+$s.Save()
+`
+    const encoded = Buffer.from(script, 'utf16le').toString('base64')
+    const result = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      {
+        env: {
+          ...process.env,
+          MIKUBOARD_SHORTCUT_PATH: shortcutPath,
+          MIKUBOARD_SHORTCUT_TARGET: target,
+          MIKUBOARD_SHORTCUT_ARGS: args,
+          MIKUBOARD_SHORTCUT_CWD: cwd,
+          MIKUBOARD_SHORTCUT_ICON: `${iconPath},0`
+        },
+        windowsHide: true,
+        timeout: 15000
+      }
+    )
+    const ok = result.status === 0 && existsSync(shortcutPath)
+    debug(
+      `desktop shortcut powershell ok=${ok} status=${result.status} path=${shortcutPath} icon=${iconPath} stderr=${String(result.stderr ?? '').slice(0, 800)}`
+    )
+    if (ok) return true
+
+    // Fallback for environments where PowerShell is unavailable.
+    const tempShortcut = join(app.getPath('userData'), 'DDLORB-shortcut.lnk')
+    try {
+      const created = shell.writeShortcutLink(tempShortcut, 'create', {
+        target,
+        args,
+        cwd,
+        description: 'DDLORB',
+        icon: iconPath,
+        iconIndex: 0
+      })
+      if (created && existsSync(tempShortcut)) {
+        copyFileSync(tempShortcut, shortcutPath)
+        unlinkSync(tempShortcut)
+        debug(`desktop shortcut fallback path=${shortcutPath}`)
+        return existsSync(shortcutPath)
+      }
+    } catch (error) {
+      debug(`desktop shortcut fallback failed: ${String(error)}`)
+    }
+    return false
+  } catch (error) {
+    debug(`desktop shortcut failed: ${String(error)}`)
+    return false
+  }
+}
+
+function trayTemplate(): MenuItemConstructorOptions[] {
+  const model = buildTrayMenuModel({
+    packaged: app.isPackaged,
+    loginItemEnabled: loginItem?.isEnabled() ?? false,
+    ballVisible: isBallVisible()
+  })
+
+  const items: MenuItemConstructorOptions[] = [
+    {
+      label: model.openPanel,
+      accelerator: PANEL_SHORTCUT,
+      click: () => openPanel()
+    },
+    {
+      label: model.ball.label,
+      type: 'checkbox',
+      checked: model.ball.checked,
+      click: (item) => {
+        setBallVisible(item.checked)
+      }
+    },
+    { type: 'separator' },
+    {
+      label: model.loginItem.label,
+      type: 'checkbox',
+      checked: model.loginItem.checked,
+      click: (item) => {
+        if (!loginItem) {
+          refreshTrayMenu()
+          return
+        }
+        // Read back from the OS: a failed registry write must leave the
+        // checkbox showing the real state, not the requested one.
+        const actual = loginItem.setEnabled(item.checked)
+        debug(`login item requested=${item.checked} actual=${actual}`)
+        refreshTrayMenu()
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '检查更新…',
+      click: () => {
+        void runUpdateCheck(true, true).catch((error) => {
+          debug(`manual update check failed: ${String(error)}`)
+        })
+      }
+    }
+  ]
+
+  if (updateAvailable() && updateResult?.latestVersion) {
+    items.unshift({
+      label: `发现新版本 v${updateResult.latestVersion}（去下载）`,
+      click: () => openUpdateDownload()
+    })
+    items.splice(1, 0, { type: 'separator' })
+  }
+
+  items.push(
+    { type: 'separator' },
+    {
+      label: '关于 DDLORB',
+      click: () => {
+        void dialog.showMessageBox({
+          type: 'info',
+          title: '关于 DDLORB',
+          message: 'DDLORB',
+          detail: `v${app.getVersion()}`,
+          buttons: ['好'],
+          noLink: true
+        })
+      }
+    },
+    {
+      label: model.quit,
+      click: () => {
+        isQuitting = true
+        app.quit()
+      }
+    }
+  )
+  return items
+}
+
+function refreshTrayMenu(): void {
+  if (!tray) return
+  try {
+    tray.setToolTip(
+      updateAvailable() && updateResult?.latestVersion
+        ? `DDLORB · 新版本 v${updateResult.latestVersion}`
+        : 'DDLORB'
+    )
+    tray.setContextMenu(Menu.buildFromTemplate(trayTemplate()))
+  } catch (error) {
+    // A bad menu rebuild must not affect the panel / shortcut either.
+    debug(`tray menu refresh failed: ${String(error)}`)
+  }
+}
+
+function broadcastTasks(
+  source: WebContents | null,
+  data: BoardData
+): void {
+  // The sender already has this state. Echoing it back would trigger another
+  // save in the renderer and can loop when both windows are open.
+  for (const win of [ballWindow, panelWindow]) {
+    if (!win || win.isDestroyed()) continue
+    if (source && win.webContents.id === source.id) continue
+    win.webContents.send('tasks:changed', data)
+  }
+}
+
+/** v0.2 §3.7-B: the ball icon lives in userData as `orb.<ext>`. */
+const ORB_MAX_BYTES = 8 * 1024 * 1024
+const ORB_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp']
+const ORB_FILE_PATTERN = /^orb\.(png|jpg|jpeg|webp)$/i
+const ORB_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp'
+}
+
+function orbDirectory(): string {
+  return app.getPath('userData')
+}
+
+function orbFile(name: string | null): string | null {
+  if (!name || !ORB_FILE_PATTERN.test(name)) return null
+  return join(orbDirectory(), name)
+}
+
+function clearOrbFiles(keep: string | null = null): void {
+  let names: string[] = []
+  try {
+    names = readdirSync(orbDirectory())
+  } catch {
+    return
+  }
+  for (const name of names) {
+    if (!ORB_FILE_PATTERN.test(name)) continue
+    if (keep && name === keep) continue
+    try {
+      unlinkSync(join(orbDirectory(), name))
+    } catch {
+      // A locked stale file is harmless; the new one uses a different name.
+    }
+  }
+}
+
+/** Reads the current orb into a data URL; the renderer never sees a path. */
+function orbDataUrl(settings: Settings): string | null {
+  const file = orbFile(settings.orbImage)
+  if (!file || !existsSync(file)) return null
+  try {
+    const ext = extname(file).slice(1).toLowerCase()
+    const mime = ORB_MIME[ext] ?? 'image/png'
+    return `data:${mime};base64,${readFileSync(file).toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+function broadcastSettings(data: Settings): void {
+  for (const win of [ballWindow, panelWindow]) {
+    if (!win || win.isDestroyed()) continue
+    win.webContents.send('settings:changed', data)
+  }
+}
+
+function registerIpc(store: TaskStore, settings: SettingsStore): void {
+  ipcMain.handle('tasks:get', (event) => {
+    const { board, changed } = store.archiveDue()
+    if (changed) broadcastTasks(event.sender, board)
+    return board
+  })
+
+  ipcMain.handle('tasks:save', (event, input: unknown) => {
+    store.save(input)
+    const { board } = store.archiveDue()
+    broadcastTasks(event.sender, board)
+    return board
+  })
+
+  ipcMain.handle('settings:get', () => settings.load())
+
+  ipcMain.handle('settings:save', (_event, patch: unknown) => {
+    // orbImage is owned by the orb import/reset handlers; a generic settings
+    // patch must not point it at an arbitrary name.
+    const safePatch =
+      patch && typeof patch === 'object' && !Array.isArray(patch)
+        ? { ...(patch as Record<string, unknown>) }
+        : patch
+    if (safePatch && typeof safePatch === 'object') {
+      delete (safePatch as Record<string, unknown>).orbImage
+    }
+    const saved = settings.save(safePatch)
+    debug('settings saved')
+    broadcastSettings(saved)
+    return saved
+  })
+
+  ipcMain.handle('orb:get', () => orbDataUrl(settings.load()))
+
+  ipcMain.handle('orb:pick', async (event) => {
+    let file: string | null = null
+    if (process.env.MIKUBOARD_ORB_TEST_FILE) {
+      // Test hook: lets the CDP smoke pick a file without a native dialog.
+      file = process.env.MIKUBOARD_ORB_TEST_FILE
+    } else {
+      const parent = BrowserWindow.fromWebContents(event.sender) ?? panelWindow
+      const options = {
+        title: '选择悬浮球图标',
+        properties: ['openFile' as const],
+        filters: [
+          { name: '图片', extensions: ORB_EXTENSIONS }
+        ]
+      }
+      const result = parent
+        ? await dialog.showOpenDialog(parent, options)
+        : await dialog.showOpenDialog(options)
+      if (result.canceled || !result.filePaths[0]) {
+        return { ok: false, reason: 'cancelled' as const }
+      }
+      file = result.filePaths[0]
+    }
+    if (!file) return { ok: false, reason: 'cancelled' as const }
+
+    const ext = extname(file).slice(1).toLowerCase()
+    if (!ORB_EXTENSIONS.includes(ext)) {
+      return { ok: false, reason: 'unsupported' as const }
+    }
+
+    let size = 0
+    try {
+      size = statSync(file).size
+    } catch {
+      return { ok: false, reason: 'failed' as const }
+    }
+    if (size > ORB_MAX_BYTES) {
+      return {
+        ok: false,
+        reason: 'too-large' as const,
+        size,
+        max: ORB_MAX_BYTES
+      }
+    }
+
+    try {
+      const name = `orb.${ext}`
+      const temp = join(orbDirectory(), `orb.upload-${Date.now()}.tmp`)
+      copyFileSync(file, temp)
+      clearOrbFiles()
+      renameSync(temp, join(orbDirectory(), name))
+      const saved = settings.save({
+        orbImage: name,
+        orbZoom: 1,
+        orbX: 0,
+        orbY: 0
+      })
+      broadcastSettings(saved)
+      debug(`orb imported ${name} ${size} bytes`)
+      return { ok: true as const, settings: saved }
+    } catch (error) {
+      debug(`orb import failed: ${String(error)}`)
+      return { ok: false, reason: 'failed' as const }
+    }
+  })
+
+  ipcMain.handle('orb:reset', () => {
+    clearOrbFiles()
+    const saved = settings.save({
+      orbImage: null,
+      orbZoom: 1,
+      orbX: 0,
+      orbY: 0
+    })
+    broadcastSettings(saved)
+    debug('orb reset to default')
+    return saved
+  })
+
+  ipcMain.on('ball:set-ignore', (_event, ignore: boolean) => {
+    applyBallIgnore(Boolean(ignore))
+  })
+
+  ipcMain.on('panel:open', () => openPanel())
+  ipcMain.on('panel:close', () => closePanel())
+  ipcMain.on('panel:toggle', () => togglePanel())
+
+  ipcMain.on('ball:drag-start', () => {
+    if (!ballWindow) return
+    // Read the real cursor in the main process; renderer screenX/screenY are
+    // unreliable on Oray and can be wrong at non-100% DPI.
+    const point = screen.getCursorScreenPoint()
+    dragOrigin = point
+    dragWindowOrigin = ballWindow.getBounds()
+    dragMoved = false
+    dragLastPosition = null
+    ballDragging = true
+    if (ballDragWatchdog) clearTimeout(ballDragWatchdog)
+    ballDragWatchdog = setTimeout(() => {
+      if (!ballDragging) return
+      stopBallDragLoop()
+      ballDragging = false
+      dragOrigin = null
+      dragWindowOrigin = null
+      dragLastPosition = null
+      applyBallIgnore(!isCursorInsideBall())
+      debug('ball drag watchdog reset')
+    }, 10_000)
+    startBallDragLoop()
+    debug(
+      `ball drag-start cursor=${point.x},${point.y} bounds=${JSON.stringify(dragWindowOrigin)}`
+    )
+    applyBallIgnore(false)
+  })
+
+  ipcMain.handle('ball:drag-end', () => {
+    if (!ballWindow) return false
+    if (ballDragWatchdog) {
+      clearTimeout(ballDragWatchdog)
+      ballDragWatchdog = null
+    }
+    stopBallDragLoop()
+    const moved = dragMoved
+
+    if (!moved) {
+      ballDragging = false
+      dragOrigin = null
+      dragWindowOrigin = null
+      dragLastPosition = null
+      const inside = isCursorInsideBall()
+      applyBallIgnore(!inside)
+      debug(`ball drag-end moved=false inside=${inside} (no snap)`)
+      return false
+    }
+
+    const cursor = screen.getCursorScreenPoint()
+    const area = screen.getDisplayNearestPoint(cursor).workArea
+    const bounds = ballWindow.getBounds()
+    const inset = ballInset(bounds.width, bounds.height)
+    const minX = area.x - inset.x
+    const maxX = area.x + area.width - bounds.width + inset.x
+    // Snap flush so the visible orb (not just its transparent window) reaches
+    // the edge. The previous 14px margin was the invisible wall.
+    let x = Math.max(minX, Math.min(bounds.x, maxX))
+    if (Math.abs(x - minX) < 32) x = minX
+    if (Math.abs(maxX - x) < 32) x = maxX
+    const minY = area.y - inset.y
+    const maxY = area.y + area.height - bounds.height + inset.y
+    const y = Math.min(Math.max(minY, bounds.y), maxY)
+    ballWindow.setPosition(Math.round(x), Math.round(y))
+    ballDragging = false
+    dragOrigin = null
+    dragWindowOrigin = null
+    dragLastPosition = null
+    // Re-evaluate after the snap: if the pointer is still over the ball it
+    // must become clickable immediately, not stay click-through until the
+    // next 50 ms poll.
+    const inside = isCursorInsideBall()
+    applyBallIgnore(!inside)
+    debug(`ball drag-end moved=${moved} inside=${inside}`)
+    return moved
+  })
+
+  ipcMain.handle('app:status', () => currentAppStatus())
+
+  ipcMain.handle('app:login-item:set', (_event, input: unknown) => {
+    if (!loginItem) return false
+    const enabled = Boolean(input)
+    const actual = loginItem.setEnabled(enabled)
+    debug(`login item ipc requested=${enabled} actual=${actual}`)
+    refreshTrayMenu()
+    return actual
+  })
+
+  ipcMain.handle('app:ball:set-visible', (_event, input: unknown) =>
+    setBallVisible(Boolean(input))
+  )
+
+  ipcMain.handle('app:desktop-shortcut:create', () => createDesktopShortcut())
+
+  ipcMain.handle('app:update:check', () => runUpdateCheck(false, false))
+
+  ipcMain.on('app:quit', () => {
+    isQuitting = true
+    app.quit()
+  })
+}
+
+function appIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'resources', 'icon.png')
+}
+
+function shortcutIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon-round.ico')
+    : join(app.getAppPath(), 'resources', 'icon-round.ico')
+}
+
+function createTray(): void {
+  try {
+    const icon = nativeImage.createFromDataURL(
+      `data:image/png;base64,${TRAY_ICON}`
+    )
+    tray = new Tray(icon)
+    debug(`tray icon=ring empty=${icon.isEmpty()}`)
+    tray.setToolTip('DDLORB')
+    tray.setContextMenu(Menu.buildFromTemplate(trayTemplate()))
+    tray.on('click', () => openPanel())
+    debug('tray created')
+  } catch (error) {
+    // A missing tray icon (or a shell that refuses one) must never take down
+    // the panel, the ball, or Ctrl+Shift+Space.
+    try {
+      tray?.destroy()
+    } catch {
+      // ignore
+    }
+    tray = null
+    debug(`tray failed: ${String(error)}`)
+  }
+}
+
+async function captureScreenshots(): Promise<void> {
+  debug('capture: start')
+  try {
+    if (!ballWindow || !panelWindow) {
+      debug('capture: windows missing')
+      isQuitting = true
+      app.quit()
+      return
+    }
+    const dir = join(app.getAppPath(), 'design', 'dev')
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+
+    openPanel()
+    debug('capture: panel opened, waiting')
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+
+    debug(`capture: panel visible=${panelWindow.isVisible()}`)
+    const panelImage = await panelWindow.webContents.capturePage()
+    writeFileSync(join(dir, 'panel.png'), panelImage.toPNG())
+    debug(`capture: panel png ${panelImage.getSize().width}x${panelImage.getSize().height}`)
+
+    const ballImage = await ballWindow.webContents.capturePage()
+    writeFileSync(join(dir, 'ball.png'), ballImage.toPNG())
+    debug(`capture: ball png ${ballImage.getSize().width}x${ballImage.getSize().height}`)
+  } catch (error) {
+    debug(`capture: failed ${String(error)}`)
+  } finally {
+    isQuitting = true
+    app.quit()
+  }
+}
+
+app.whenReady().then(() => {
+  if (!hasLock) {
+    debug('secondary instance; quitting')
+    app.quit()
+    return
+  }
+  debug('app ready')
+  loginItem = createLoginItemController(
+    {
+      get: (options) => app.getLoginItemSettings(options).openAtLogin,
+      set: (enabled, options) => {
+        app.setLoginItemSettings({
+          ...options,
+          openAtLogin: enabled,
+          // Windows: also flip the StartupApproved entry so Task Manager /
+          // Settings show the same state. Defaults to true; pass it explicitly
+          // so removal is unambiguous.
+          enabled,
+          // Keep dev and packaged entries separate in HKCU\...\Run.
+          name: APP_USER_MODEL_ID
+        })
+      }
+    },
+    {
+      packaged: app.isPackaged,
+      execPath: process.execPath,
+      appPath: app.getAppPath(),
+      userDataDir: app.getPath('userData')
+    },
+    debug
+  )
+  // Read-only at startup: "default off" means the app never writes the login
+  // item unless the user toggles it in the tray.
+  debug(
+    `login item enabled=${loginItem.isEnabled()} packaged=${app.isPackaged}`
+  )
+  const dataDir = join(app.getPath('userData'), 'data')
+  updateStateStore = createUpdateStateStore(dataDir)
+  const store = createTaskStore(dataDir)
+  const settingsStore = createSettingsStore(app.getPath('userData'))
+  debug(`settings store ${settingsStore.file}`)
+  // A settings entry without its file (manually deleted, failed copy) would
+  // otherwise leave the UI claiming a custom orb that cannot be rendered.
+  const initialSettings = settingsStore.load()
+  if (initialSettings.orbImage) {
+    const file = orbFile(initialSettings.orbImage)
+    if (!file || !existsSync(file)) {
+      settingsStore.save({ orbImage: null })
+      debug(`orb file missing, reset to default: ${initialSettings.orbImage}`)
+    }
+  }
+  debug(`task store ${store.file}`)
+  try {
+    const startupArchive = store.archiveDue()
+    debug(
+      `startup archive changed=${startupArchive.changed} archived=${startupArchive.board.archived.length}`
+    )
+  } catch (error) {
+    debug(`startup archive failed: ${String(error)}`)
+  }
+  registerIpc(store, settingsStore)
+
+  // Register the global shortcut before the tray: a broken tray must never
+  // take the shortcut down with it.
+  const shortcutRegistered = globalShortcut.register(
+    PANEL_SHORTCUT,
+    () => {
+      if (panelWindow?.isVisible()) closePanel()
+      else openPanel()
+    }
+  )
+  debug(`global shortcut registered=${shortcutRegistered}`)
+
+  createBallWindow()
+  createPanelWindow()
+  try {
+    createTray()
+  } catch (error) {
+    // A missing tray icon must not take down the ball/panel or the shortcut.
+    debug(`tray failed: ${String(error)}`)
+  }
+  debug('windows + tray created')
+
+  // Advisory update check: startup (after the windows settle) + once a day.
+  // Nothing is downloaded or executed; the prompt only opens a download URL.
+  if (UPDATE_FEED_URL) {
+    updateInitialTimer = setTimeout(() => {
+      updateInitialTimer = null
+      void runUpdateCheck(false, true).catch((error) => {
+        debug(`update check failed: ${String(error)}`)
+      })
+    }, 10_000)
+    updateTimer = setInterval(() => {
+      void runUpdateCheck(false, true).catch((error) => {
+        debug(`update check failed: ${String(error)}`)
+      })
+    }, 24 * 60 * 60 * 1000)
+  }
+
+  archiveTimer = setInterval(() => {
+    try {
+      const { board, changed } = store.archiveDue()
+      if (changed) {
+        debug(`auto archive archived=${board.archived.length}`)
+        broadcastTasks(null, board)
+      }
+    } catch (error) {
+      debug(`auto archive failed: ${String(error)}`)
+    }
+  }, 60_000)
+
+  app.on('activate', () => {
+    if (!panelWindow) createPanelWindow()
+    openPanel()
+  })
+
+  if (process.argv.includes('--screenshot')) {
+    void captureScreenshots()
+  }
+})
+
+app.on('window-all-closed', () => {
+  // Tray app: keep running until explicitly quit.
+})
+
+app.on('before-quit', () => {
+  debug('before-quit')
+  isQuitting = true
+  if (ballHoverTimer) {
+    clearInterval(ballHoverTimer)
+    ballHoverTimer = null
+  }
+  if (ballDragTimer) {
+    clearInterval(ballDragTimer)
+    ballDragTimer = null
+  }
+  if (archiveTimer) {
+    clearInterval(archiveTimer)
+    archiveTimer = null
+  }
+  if (ballDragWatchdog) {
+    clearTimeout(ballDragWatchdog)
+    ballDragWatchdog = null
+  }
+  if (panelRevealTimer) {
+    clearTimeout(panelRevealTimer)
+    panelRevealTimer = null
+  }
+  if (updateTimer) {
+    clearInterval(updateTimer)
+    updateTimer = null
+  }
+  if (updateInitialTimer) {
+    clearTimeout(updateInitialTimer)
+    updateInitialTimer = null
+  }
+  globalShortcut.unregisterAll()
+})
+
+app.on('quit', () => {
+  debug('quit')
+})

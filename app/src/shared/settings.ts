@@ -1,0 +1,97 @@
+/**
+ * User settings shared by the main process and the renderer.
+ *
+ * v0.2 slice 9a removed the user-selectable font scale; `fontScale` in an old
+ * settings.json is simply ignored (no migration), and only these fields remain.
+ */
+
+export type Settings = {
+  accentColor: string | null
+  foregroundColor: string | null
+  orbImage: string | null
+  /** Extra zoom over the circle-filling cover crop (1 = fill). */
+  orbZoom: number
+  /** Pan offsets in percent of the circle box; limited by the zoom level. */
+  orbX: number
+  orbY: number
+  /** Draw the rotating progress ring around the floating orb. */
+  orbRing: boolean
+  /** Short text in the round header badge (default "01"). */
+  headerBadge: string
+  /** Header wordmark (default "DASHBOARD"). */
+  headerTitle: string
+}
+
+/**
+ * v0.2 §3.7-B: result of the native "pick an orb image" dialog. The renderer
+ * only ever receives a reason or the refreshed settings, never a file path.
+ */
+export type OrbPickResult =
+  | { ok: true; settings: Settings }
+  | {
+      ok: false
+      reason: 'cancelled' | 'unsupported' | 'too-large' | 'failed'
+      size?: number
+      max?: number
+      message?: string
+    }
+
+export const DEFAULT_SETTINGS: Settings = {
+  accentColor: null,
+  foregroundColor: null,
+  orbImage: null,
+  orbZoom: 1,
+  orbX: 0,
+  orbY: 0,
+  orbRing: true,
+  headerBadge: '01',
+  headerTitle: 'DASHBOARD'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function clampNumber(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, Math.round(value * 100) / 100))
+}
+
+function cleanLabel(value: unknown, max: number, fallback: string): string {
+  if (typeof value !== 'string') return fallback
+  const trimmed = value.trim()
+  return trimmed ? trimmed.slice(0, max) : fallback
+}
+
+function cleanColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : null
+}
+
+/** Accepts an untrusted JSON payload and returns safe settings. */
+export function normalizeSettings(input: unknown): Settings {
+  if (!isRecord(input)) return { ...DEFAULT_SETTINGS }
+  const orbImage =
+    typeof input.orbImage === 'string' && input.orbImage.trim()
+      ? input.orbImage.trim()
+      : null
+  const orbZoom = clampNumber(input.orbZoom, 1, 3, 1)
+  const maxOffset = (orbZoom - 1) * 50
+  return {
+    accentColor: cleanColor(input.accentColor),
+    foregroundColor: cleanColor(input.foregroundColor),
+    orbImage,
+    orbZoom,
+    orbX: clampNumber(input.orbX, -maxOffset, maxOffset, 0),
+    orbY: clampNumber(input.orbY, -maxOffset, maxOffset, 0),
+    orbRing: input.orbRing !== false,
+    headerBadge: cleanLabel(input.headerBadge, 2, '01'),
+    headerTitle: cleanLabel(input.headerTitle, 20, 'DASHBOARD')
+  }
+}

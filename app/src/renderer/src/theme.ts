@@ -1,0 +1,158 @@
+/**
+ * v0.2 §3.7-C: the renderer derives every theme colour from the two colours the
+ * user picks. `null` means "use the styles.css defaults", so anyone who never
+ * opened settings keeps the exact shipped palette.
+ *
+ * The formulas are fixed by the plan; do not tune them here.
+ */
+
+export type ThemeVars = Record<string, string>
+
+export const THEME_VAR_KEYS = [
+  '--accent',
+  '--accent-rgb',
+  '--accent-bright',
+  '--accent-dim',
+  '--bg',
+  '--bg-rgb',
+  '--surface',
+  '--surface-2',
+  '--surface-3',
+  '--text',
+  '--text-rgb',
+  '--text-dim',
+  '--muted'
+]
+
+const HEX = /^#([0-9a-fA-F]{6})$/
+
+function normalizeHex(input: string | null): string | null {
+  if (!input) return null
+  const match = HEX.exec(input.trim())
+  return match ? `#${match[1].toLowerCase()}` : null
+}
+
+type Rgb = { r: number; g: number; b: number }
+
+function hexToRgb(hex: string): Rgb {
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16)
+  }
+}
+
+function rgbTriplet({ r, g, b }: Rgb): string {
+  return `${r}, ${g}, ${b}`
+}
+
+/** h in [0, 360), s and l in [0, 100]. */
+function rgbToHsl({ r, g, b }: Rgb): { h: number; s: number; l: number } {
+  const rn = r / 255
+  const gn = g / 255
+  const bn = b / 255
+  const max = Math.max(rn, gn, bn)
+  const min = Math.min(rn, gn, bn)
+  const delta = max - min
+  const l = (max + min) / 2
+  let h = 0
+  let s = 0
+  if (delta !== 0) {
+    s = delta / (1 - Math.abs(2 * l - 1))
+    if (max === rn) h = ((gn - bn) / delta) % 6
+    else if (max === gn) h = (bn - rn) / delta + 2
+    else h = (rn - gn) / delta + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+  return { h, s: s * 100, l: l * 100 }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hue = ((h % 360) + 360) % 360
+  const sat = clamp(s, 0, 100) / 100
+  const light = clamp(l, 0, 100) / 100
+  const c = (1 - Math.abs(2 * light - 1)) * sat
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1))
+  const m = light - c / 2
+  let r = 0
+  let g = 0
+  let b = 0
+  if (hue < 60) [r, g, b] = [c, x, 0]
+  else if (hue < 120) [r, g, b] = [x, c, 0]
+  else if (hue < 180) [r, g, b] = [0, c, x]
+  else if (hue < 240) [r, g, b] = [0, x, c]
+  else if (hue < 300) [r, g, b] = [x, 0, c]
+  else [r, g, b] = [c, 0, x]
+  const toHex = (value: number): string =>
+    Math.round((value + m) * 255)
+      .toString(16)
+      .padStart(2, '0')
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`
+}
+
+export function deriveThemeVars(
+  accentColor: string | null,
+  foregroundColor: string | null
+): ThemeVars {
+  const vars: ThemeVars = {}
+
+  const accent = normalizeHex(accentColor)
+  if (accent) {
+    const rgb = hexToRgb(accent)
+    const { h, s, l } = rgbToHsl(rgb)
+    vars['--accent'] = accent
+    vars['--accent-rgb'] = rgbTriplet(rgb)
+    vars['--accent-bright'] = hslToHex(
+      h,
+      Math.min(100, s + 6),
+      Math.min(96, l + 18)
+    )
+    vars['--accent-dim'] = hslToHex(h, Math.max(0, s - 8), Math.max(8, l - 25))
+
+    // Near-neutral accents (e.g. white/black) would otherwise produce a
+    // perfectly neutral, slightly warm-looking dark UI on some displays.
+    // Give low-saturation themes a very subtle cool tech tint.
+    const toneHue = s < 8 ? 205 : h
+    const toneSat = s < 8 ? Math.max(6, s) : s
+    const bg = hslToHex(toneHue, Math.round(toneSat * 0.32), 5)
+    vars['--bg'] = bg
+    vars['--bg-rgb'] = rgbTriplet(hexToRgb(bg))
+    vars['--surface'] = hslToHex(toneHue, Math.round(toneSat * 0.28), 9)
+    vars['--surface-2'] = hslToHex(toneHue, Math.round(toneSat * 0.26), 13)
+    vars['--surface-3'] = hslToHex(toneHue, Math.round(toneSat * 0.24), 17)
+  }
+
+  const text = normalizeHex(foregroundColor)
+  if (text) {
+    const rgb = hexToRgb(text)
+    vars['--text'] = text
+    vars['--text-rgb'] = rgbTriplet(rgb)
+    vars['--text-dim'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.72)`
+    vars['--muted'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.48)`
+  }
+
+  return vars
+}
+
+/**
+ * Writes the derived colours onto <html>. Any variable that is no longer
+ * derived is removed so the styles.css default takes over again.
+ */
+export function applyTheme(
+  accentColor: string | null,
+  foregroundColor: string | null
+): void {
+  const vars = deriveThemeVars(accentColor, foregroundColor)
+  const style = document.documentElement.style
+  for (const key of THEME_VAR_KEYS) {
+    if (!(key in vars)) style.removeProperty(key)
+  }
+  for (const [key, value] of Object.entries(vars)) {
+    style.setProperty(key, value)
+  }
+}

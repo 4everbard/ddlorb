@@ -1,0 +1,27 @@
+# Dependencies / build output
+node_modules/
+app/node_modules/
+app/out/
+app/release/
+release/
+app/.cache/
+app/.tmp/
+.npm-cache/
+.tmp/
+out/
+
+# Local data / secrets
+skins/
+userData/
+*.log
+*.db
+*.sqlite
+.env
+.env.*
+
+# Development journal / plans (internal notes, never published)
+.devlog/
+*.zip
+
+# Screenshots that may contain personal tasks
+app/design/dev/

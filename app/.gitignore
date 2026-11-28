@@ -1,0 +1,13 @@
+node_modules/
+out/
+release/
+.cache/
+.tmp/
+design/dev/
+*.log
+
+# local character art / personal data
+skins/
+*.db
+*.sqlite
+userData/

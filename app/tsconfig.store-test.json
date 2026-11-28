@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "outDir": ".tmp/store-test",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/main/data-store.ts",
+    "src/main/settings-store.ts",
+    "src/main/login-item.ts",
+    "src/main/tray-state.ts",
+    "src/main/update-check.ts",
+    "src/shared/settings.ts",
+    "src/shared/tasks.ts",
+    "src/shared/update.ts"
+  ]
+}
