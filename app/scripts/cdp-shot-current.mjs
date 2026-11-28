@@ -9,8 +9,8 @@
 //
 // The demo orb uses resources/icon.png through the MIKUBOARD_ORB_TEST_FILE
 // hook, so no native file dialog is involved. Writes:
-//   design/v02-tasks.png / v02-notes.png / v02-calendar.png / v02-settings.png
-//   design/v02-ball-theme.png
+//   ../docs/screenshots/v02-tasks.png / v02-notes.png / v02-calendar.png / v02-settings.png
+//   ../docs/screenshots/v02-ball-theme.png
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -167,7 +167,7 @@ async function shot(page, name, viewport, scroll = 0) {
     captureBeyondViewport: false,
     fromSurface: true
   })
-  const outDir = join(root, 'design')
+  const outDir = join(root, '..', 'docs', 'screenshots')
   mkdirSync(outDir, { recursive: true })
   const file = join(outDir, name)
   writeFileSync(file, Buffer.from(image.data, 'base64'))

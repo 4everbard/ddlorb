@@ -10,7 +10,7 @@
 
 </div>
 
-![任务栏](app/design/v02-tasks.png)
+![任务栏](docs/screenshots/v02-tasks.png)
 
 ---
 
@@ -40,9 +40,9 @@
 
 |                        笔记                        |                          日历                         |                          设置                         |
 | :----------------------------------------------: | :-------------------------------------------------: | :-------------------------------------------------: |
-| <img src="app/design/v02-notes.png" width="240"> | <img src="app/design/v02-calendar.png" width="240"> | <img src="app/design/v02-settings.png" width="240"> |
+| <img src="docs/screenshots/v02-notes.png" width="240"> | <img src="docs/screenshots/v02-calendar.png" width="240"> | <img src="docs/screenshots/v02-settings.png" width="240"> |
 
-![悬浮球（橙色主题 + 自定义球心）](app/design/v02-ball-theme.png)
+![悬浮球（橙色主题 + 自定义球心）](docs/screenshots/v02-ball-theme.png)
 
 </div>
 

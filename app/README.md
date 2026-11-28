@@ -2,12 +2,12 @@
 
 Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任务 / 笔记 / 日历 / 设置」。
 
-![任务页](design/v02-tasks.png)
+![任务页](../docs/screenshots/v02-tasks.png)
 
 > 截图摄于 2026-11-28，v0.2.1 实际界面，示意数据；保留透明窗口边缘（与真实显示一致）。
 > 重新生成：`node scripts/cdp-shot-current.mjs`（见「截图」）。
 
-![悬浮球](design/v02-ball-theme.png)
+![悬浮球](../docs/screenshots/v02-ball-theme.png)
 
 ## 状态
 
@@ -51,8 +51,8 @@ pnpm build
 真实 Electron + CDP 截图脚本（需要完整访问权限，Electron 的 Mojo IPC 用命名管道）：
 
 ```powershell
-node scripts/cdp-shot-current.mjs     # 重新生成 design/v02-*.png
-node scripts/cdp-shot-v021.mjs        # 重新生成 design/v021-*.png（空状态 / 快捷方式结果）
+node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.png
+node scripts/cdp-shot-v021.mjs        # 重新生成 ../docs/screenshots/v021-*.png（空状态 / 快捷方式结果）
 ```
 
 > 开发过程中的其它一次性 CDP 验证脚本没有随开源版发布——它们绑定当时的界面结构，
@@ -89,13 +89,13 @@ node scripts/cdp-shot-v021.mjs        # 重新生成 design/v021-*.png（空状�
 
 | 文件 | 内容 |
 |---|---|
-| `design/v021-empty-state.png` | 首启空状态（磁盘上是空 board，没有演示任务） |
-| `design/v021-shortcut-dialog.png` | 创建桌面快捷方式后的结果提示（截图脚本使用临时 profile 和临时桌面目录） |
-| `design/v02-tasks.png` | 任务页 |
-| `design/v02-notes.png` | 笔记页 |
-| `design/v02-calendar.png` | 日历页 |
-| `design/v02-settings.png` | 设置页 |
-| `design/v02-ball-theme.png` | 橙色主题 + 自定义球心 |
+| `../docs/screenshots/v021-empty-state.png` | 首启空状态（磁盘上是空 board，没有演示任务） |
+| `../docs/screenshots/v021-shortcut-dialog.png` | 创建桌面快捷方式后的结果提示（截图脚本使用临时 profile 和临时桌面目录） |
+| `../docs/screenshots/v02-tasks.png` | 任务页 |
+| `../docs/screenshots/v02-notes.png` | 笔记页 |
+| `../docs/screenshots/v02-calendar.png` | 日历页 |
+| `../docs/screenshots/v02-settings.png` | 设置页 |
+| `../docs/screenshots/v02-ball-theme.png` | 橙色主题 + 自定义球心 |
 
 历史截图（不要当现状）：`panel.png`、`panel-current.png`、`ball.png` 是 **v0.1**；`settings.png`、`font-*.png`、`calendar-*.png`、`notes-*.png`、`tasks-no-groups.png`、`theme-*.png`、`orb-*.png` 等是 **v0.2 过程截图**。
 

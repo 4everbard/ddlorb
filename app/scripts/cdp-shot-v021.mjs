@@ -9,8 +9,8 @@
 //   node scripts/cdp-shot-v021.mjs
 //
 // Writes:
-//   design/v021-empty-state.png
-//   design/v021-shortcut-dialog.png
+//   ../docs/screenshots/v021-empty-state.png
+//   ../docs/screenshots/v021-shortcut-dialog.png
 
 import { spawnSync } from 'node:child_process'
 import {
@@ -136,7 +136,7 @@ async function shot(page, name, viewport, scroll = 0) {
     captureBeyondViewport: false,
     fromSurface: true
   })
-  const outDir = join(root, 'design')
+  const outDir = join(root, '..', 'docs', 'screenshots')
   mkdirSync(outDir, { recursive: true })
   const file = join(outDir, name)
   writeFileSync(file, Buffer.from(image.data, 'base64'))
