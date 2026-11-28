@@ -42,6 +42,7 @@ pnpm start
 
 ```powershell
 pnpm typecheck
+pnpm test         # 下面三个一起跑
 pnpm test:store   # JSON 持久化 / .bak / 按段容错 / 整份隔离提示 / 首启空 board
 pnpm test:l3      # 开机自启参数 / 默认关 / 失败回读 / 托盘菜单模型
 pnpm test:update  # 更新版本比较 / feed 校验 / 本地 HTTP

@@ -75,8 +75,8 @@ pnpm start
 | 设置                | `%APPDATA%\DDLORB\settings.json`   |
 | 自定义球心             | `%APPDATA%\DDLORB\orb.<ext>`       |
 
-写入采用「临时文件 + 改名」，并保留一份 `.bak`；文件损坏会被隔离并回退到默认数据，
-不会静默丢数据。
+写文件时先写一份临时文件，写完再改名替换，所以断电或崩溃不会留下"写了一半"的文件；
+每次都保留上一版 `.bak`。文件真的损坏时会改名隔离并在界面上提示路径，不会静默清空。
 
 ---
 
@@ -95,10 +95,8 @@ ddlorb/
 
 ```powershell
 cd app
-pnpm typecheck      # TypeScript
-pnpm test:store     # 本地 JSON 存储：原子写 / .bak / 坏文件恢复
-pnpm test:l3        # 开机自启 / 托盘
-pnpm test:update    # 更新检查的版本比较与 feed 校验
+pnpm test        # 存储 / 开机自启 / 更新检查
+pnpm typecheck
 pnpm build
 ```
 
