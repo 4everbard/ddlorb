@@ -1480,8 +1480,7 @@ function Panel() {
 
           {ready && tasks.length === 0 && (
             <div className="empty">
-              <span className="empty-mark">01</span>
-              <p>今天还没有任务。写一件，球会记住。</p>
+              <p>今天还没有任务</p>
             </div>
           )}
             </>
