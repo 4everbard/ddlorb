@@ -88,7 +88,6 @@ pnpm typecheck  # 类型检查，只检查不改文件
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。
 
 - 整体架构、数据流、加功能该改哪儿：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- 关键技术决策：[app/DECISIONS.md](app/DECISIONS.md)
 
 ---
 
