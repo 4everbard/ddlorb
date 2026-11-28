@@ -91,7 +91,7 @@ ddlorb/
 ```
 
 改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)。
-同样在**仓库根目录**执行；如果你上一节已经 `cd app` 进来了，**跳过第一行**：
+同样在**仓库根目录**执行；如果你上一节已经 `cd app` 进来了，跳过第一行：
 
 ```powershell
 cd app
