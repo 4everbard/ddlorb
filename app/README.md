@@ -36,7 +36,7 @@ pnpm build
 pnpm start
 ```
 
-这台机器是 **OrayIddDriver 虚拟显示**，`pnpm dev` 会让 Electron 在启动前崩（`0x80000003`）。`pnpm start` 用 detached 启动（不继承终端 stdio）+ GPU-off + 独立 dev `userData`。
+部分机器的虚拟显示驱动（如 Oray 远程桌面）会让 `pnpm dev` 在 Electron 启动前崩溃（`0x80000003`）。`pnpm start` 用 detached 启动（不继承终端 stdio）+ GPU-off + 独立 dev `userData` 规避这个问题。
 
 ## 构建 / 测试
 

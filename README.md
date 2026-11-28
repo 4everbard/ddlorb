@@ -45,10 +45,11 @@
 
 ## 下载与安装
 
-**暂未发布公开安装包**（正在整理首个公开版本）。打包版是免安装的便携 zip：  
-解压后双击 `DDLORB.exe`，不需要管理员权限。
+**暂未发布公开安装包**，正在整理首个公开版本。
 
-从源码运行（在**仓库根目录**打开终端，也就是能看到 `README.md` 和 `app/` 的那一层）：
+**用打包版**：便携 zip，解压后双击 `DDLORB.exe` 即可，免安装、不需要管理员权限。
+
+**从源码跑**（在仓库根目录打开终端，也就是能看到 `README.md` 和 `app/` 的那一层）：
 
 ```powershell
 cd app
@@ -56,9 +57,6 @@ pnpm install
 pnpm build
 pnpm start
 ```
-
-> `pnpm dev` 在部分虚拟显示环境（如 Oray 远程桌面）会让 Electron 启动前崩溃；  
-> `pnpm start` 用 detached 启动 + GPU-off 规避。详见 [app/README.md](app/README.md)。
 
 ---
 
