@@ -13,7 +13,7 @@
 > - **内置皮肤 DIVA-01 / LILY-00**
 >   → v0.1 未实现，v0.2 也不做。
 >
-> **现行决策见 [`../docs/V0.2-PLAN.md`](../docs/V0.2-PLAN.md)。**
+> **现行决策见 [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)。**
 > 本文件保留的价值：记录 v0.1 为什么这样选（窗口 / 拖拽 / 持久化 / 托盘等仍然有效）。
 
 

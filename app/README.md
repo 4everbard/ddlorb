@@ -12,7 +12,7 @@ Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任�
 ## 状态
 
 - **版本 0.2.1，已打包为便携 zip（2026-11-28）**：`release/DDLORB-0.2.1-win.zip`（约 148 MB）；上一版 0.2.0（2026-11-28 的便携 zip），更早 0.1.0（2026-10-18）。
-- v0.2 的规格、切片与进度见 [`../docs/V0.2-PLAN.md`](../docs/V0.2-PLAN.md)。
+- 整体架构、数据流、加功能该改哪儿：见 [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)。
 
 ## 四栏
 
