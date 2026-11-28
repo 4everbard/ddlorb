@@ -10,7 +10,7 @@
 // The demo orb uses resources/icon.png through the MIKUBOARD_ORB_TEST_FILE
 // hook, so no native file dialog is involved. Writes:
 //   ../docs/screenshots/v02-tasks.png / v02-notes.png / v02-calendar.png / v02-settings.png
-//   ../docs/screenshots/v02-ball-theme.png
+//   ../docs/screenshots/v02-ball.png
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -225,21 +225,15 @@ async function main() {
   await waitFor(panel, '!!document.querySelector(".settings-view")')
   await shot(panel, 'v02-settings.png', panelViewport, 0)
 
-  // Orange theme + the demo orb, captured on the ball window only.
-  await panel.evaluate(
-    `window.mikuboard.settings.save({ accentColor: '#ff9f1a', foregroundColor: '#ffffff' }); true`
-  )
+  // The demo orb on the ball. The theme stays at its default so the progress
+  // ring keeps the shipped colour instead of fighting the orb artwork.
   await panel.evaluate('window.mikuboard.orb.pick(); true')
   await waitFor(
     ball,
     'document.querySelector(".orb-art").src.startsWith("data:image/png")'
   )
-  await waitFor(
-    ball,
-    'getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#ff9f1a"'
-  )
   await sleep(500)
-  await shot(ball, 'v02-ball-theme.png', {
+  await shot(ball, 'v02-ball.png', {
     width: 112,
     height: 112,
     panel: false

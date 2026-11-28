@@ -7,7 +7,7 @@ Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任�
 > 截图摄于 2026-11-28，v0.2.1 实际界面，示意数据；保留透明窗口边缘（与真实显示一致）。
 > 重新生成：`node scripts/cdp-shot-current.mjs`（见「截图」）。
 
-![悬浮球](../docs/screenshots/v02-ball-theme.png)
+![悬浮球](../docs/screenshots/v02-ball.png)
 
 ## 状态
 
@@ -92,7 +92,7 @@ node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.p
 | `../docs/screenshots/v02-notes.png` | 笔记页 |
 | `../docs/screenshots/v02-calendar.png` | 日历页 |
 | `../docs/screenshots/v02-settings.png` | 设置页 |
-| `../docs/screenshots/v02-ball-theme.png` | 橙色主题 + 自定义球心 |
+| `../docs/screenshots/v02-ball.png` | 悬浮球（默认外观） |
 
 五张图都由 `cdp-shot-current.mjs` 生成（临时 profile + 演示数据，不碰真实数据）。
 
@@ -104,7 +104,7 @@ pnpm build
 node scripts/cdp-shot-current.mjs
 ```
 
-`cdp-shot-current.mjs` 使用临时 `userData`（`app/.tmp/shot-v02`），在启动后通过 `tasks.save` 把示意数据注入**自己的临时 profile**，不会碰真实任务，也不依赖 `seed`；四页用默认主题，球图用橙色主题 + `resources/icon.png` 演示自定义球心。
+`cdp-shot-current.mjs` 使用临时 `userData`（`app/.tmp/shot-v02`），在启动后通过 `tasks.save` 把示意数据注入**自己的临时 profile**，不会碰真实任务，也不依赖 `seed`；四页与球都用默认主题，球的进度环保持出厂颜色。
 
 ## 目录
 
