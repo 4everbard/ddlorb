@@ -69,13 +69,21 @@ function DateField({
       setOpen(false)
     }
     const onResize = (): void => setOpen(false)
+    // The calendar cells live in a portal, so their Escape keydown does not
+    // bubble through the trigger. Close the menu from the window as well; the
+    // panel's own Escape handler steps aside while this menu is open.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
+    }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onResize)
+    window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('keydown', onKey)
     }
   }, [open, value])
 
@@ -242,13 +250,18 @@ function TimeField({
       setOpen(false)
     }
     const onResize = (): void => setOpen(false)
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
+    }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onResize)
+    window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('keydown', onKey)
     }
   }, [open])
 

@@ -33,30 +33,39 @@ const store = createTaskStore(directory)
 const list = () => readdirSync(directory)
 
 try {
-  // 1. First run creates userData/data/tasks.json from the v0.2 seed: three
-  //    task fields only, an empty archive, and the two new arrays.
+  // 1. A brand-new profile starts with an empty board on disk (v0.2.1: no demo
+  //    tasks, no stale product name on the first screen).
   const seeded = store.load()
-  assert.equal(seeded.tasks.length, 4)
+  assert.equal(seeded.tasks.length, 0)
   assert.deepEqual(seeded.archived, [])
   assert.deepEqual(seeded.notes, [])
   assert.deepEqual(seeded.annotations, [])
-  assert.ok(seeded.tasks.every((task) => typeof task.dueAt === 'string'))
-  assert.ok(seeded.tasks.every((task) => typeof task.manual === 'number'))
-  assert.ok(seeded.tasks.every((task) => !('subtasks' in task)))
   assert.ok(!('memos' in seeded))
   assert.ok(existsSync(store.file))
+  const firstDisk = JSON.parse(readFileSync(store.file, 'utf8'))
+  assert.deepEqual(firstDisk, {
+    tasks: [],
+    archived: [],
+    notes: [],
+    annotations: []
+  })
+  assert.equal(store.notice(), null)
   assert.ok(!list().some((name) => name.endsWith('.tmp')))
 
   // 2. Saving tasks, a note and an annotation writes the v0.2 envelope,
   //    keeps the old file as .bak, and leaves no .tmp behind.
   const custom = {
-    ...seeded.tasks[0],
     id: 'custom',
     title: '带截止时间的任务',
-    dueAt: '2026-10-20T07:30:00.000Z'
+    dueAt: '2026-10-20T07:30:00.000Z',
+    daily: false,
+    weeklyDay: null,
+    manual: 0,
+    completedAt: null,
+    pinned: false
   }
   const saved = store.save({
-    tasks: [custom, ...seeded.tasks],
+    tasks: [custom],
     archived: [],
     notes: [
       {
@@ -77,7 +86,7 @@ try {
     ]
   })
   assert.equal(saved.tasks[0].dueAt, custom.dueAt)
-  assert.equal(saved.tasks.length, 5)
+  assert.equal(saved.tasks.length, 1)
   assert.deepEqual(saved.archived, [])
   assert.equal(saved.notes.length, 1)
   assert.deepEqual(saved.notes[0].taskIds, ['custom', 't2'])
@@ -97,19 +106,98 @@ try {
   ])
   assert.ok(existsSync(`${store.file}.bak`))
   const backup = JSON.parse(readFileSync(`${store.file}.bak`, 'utf8'))
-  assert.equal(backup.tasks.length, 4)
+  assert.equal(backup.tasks.length, 0)
   assert.ok(!list().some((name) => name.endsWith('.tmp')))
 
-  // 3. A corrupt file is quarantined and the seed is restored.
+  // 2b. Section-level tolerance: a broken `tasks` key must not take the notes,
+  //     annotations or archive down with it, and must not quarantine the file.
+  const corruptBefore = list().filter((name) =>
+    name.startsWith('tasks.json.corrupt-')
+  ).length
+  writeFileSync(
+    store.file,
+    JSON.stringify({
+      tasks: 'not-an-array',
+      archived: [
+        {
+          id: 'a-keep',
+          title: '旧归档',
+          completedAt: '2026-11-20T10:00:00.000Z',
+          archivedAt: '2026-11-21T10:00:00.000Z'
+        }
+      ],
+      notes: [
+        {
+          id: 'n-keep',
+          text: '坏段旁边的笔记',
+          taskIds: [],
+          createdAt: '2026-11-20T10:00:00.000Z',
+          updatedAt: '2026-11-20T10:00:00.000Z'
+        }
+      ],
+      annotations: [
+        {
+          id: 'an-keep',
+          date: '2026-11-27',
+          text: '坏段旁边的标注',
+          createdAt: '2026-11-20T10:00:00.000Z'
+        }
+      ]
+    }),
+    'utf8'
+  )
+  const partial = store.load()
+  assert.equal(partial.tasks.length, 0)
+  assert.equal(partial.archived.length, 1)
+  assert.equal(partial.archived[0].title, '旧归档')
+  assert.equal(partial.notes.length, 1)
+  assert.equal(partial.notes[0].text, '坏段旁边的笔记')
+  assert.equal(partial.annotations.length, 1)
+  assert.equal(partial.annotations[0].text, '坏段旁边的标注')
+  assert.equal(
+    list().filter((name) => name.startsWith('tasks.json.corrupt-')).length,
+    corruptBefore,
+    'a single broken section must not quarantine the whole file'
+  )
+  const sectionNotice = store.notice()
+  assert.equal(sectionNotice?.kind, 'sections')
+  assert.deepEqual(sectionNotice.sections, ['tasks'])
+  assert.ok(!sectionNotice.message.includes('.corrupt-'))
+
+  // Garbage entries inside a readable array are still dropped per entry.
+  writeFileSync(
+    store.file,
+    JSON.stringify({ tasks: [null, { id: 'ok', title: '仅剩一条' }], notes: [] }),
+    'utf8'
+  )
+  const mixed = store.load()
+  assert.equal(mixed.tasks.length, 1)
+  assert.equal(mixed.tasks[0].title, '仅剩一条')
+  assert.equal(store.notice(), null, 'a readable section clears the warning')
+
+  // 3. Only an unparseable whole file is quarantined; the panel is told where
+  //    it went, and the replacement is empty rather than demo data.
   writeFileSync(store.file, '{ this is not json', 'utf8')
   const recovered = store.load()
-  assert.equal(recovered.tasks.length, 4)
+  assert.equal(recovered.tasks.length, 0)
+  const corruptName = list().find((name) =>
+    name.startsWith('tasks.json.corrupt-')
+  )
+  assert.ok(corruptName, 'corrupt file should be renamed, not deleted')
+  const quarantineNotice = store.notice()
+  assert.equal(quarantineNotice?.kind, 'quarantined')
+  assert.equal(quarantineNotice.path, join(directory, corruptName))
   assert.ok(
-    list().some((name) => name.startsWith('tasks.json.corrupt-')),
-    'corrupt file should be renamed, not deleted'
+    quarantineNotice.message.includes(corruptName),
+    'the notice must name the quarantined file'
   )
   const reseeded = JSON.parse(readFileSync(store.file, 'utf8'))
-  assert.equal(reseeded.tasks.length, 4)
+  assert.equal(reseeded.tasks.length, 0)
+  assert.equal(reseeded.notes.length, 0)
+
+  // A successful save drops the warning.
+  store.save({ tasks: [], archived: [], notes: [], annotations: [] })
+  assert.equal(store.notice(), null)
 
   // 4. Deleting every task persists too (restart must not resurrect them).
   store.save({ tasks: [] })
@@ -446,6 +534,9 @@ try {
   assert.equal(defaults.orbRing, true)
   assert.equal(defaults.headerBadge, '01')
   assert.equal(defaults.headerTitle, 'DASHBOARD')
+  assert.equal(defaults.ballX, null)
+  assert.equal(defaults.ballY, null)
+  assert.equal(defaults.ballDisplayId, null)
 
   const savedColors = settings.save({
     accentColor: '#39C5BB',
@@ -458,6 +549,9 @@ try {
   assert.equal(onDisk.accentColor, '#39c5bb')
   assert.deepEqual(Object.keys(onDisk).sort(), [
     'accentColor',
+    'ballDisplayId',
+    'ballX',
+    'ballY',
     'foregroundColor',
     'headerBadge',
     'headerTitle',
@@ -500,6 +594,29 @@ try {
   assert.equal(clampedCrop.orbZoom, 3)
   assert.equal(clampedCrop.orbX, 100)
   assert.equal(clampedCrop.orbY, -100)
+
+  // v0.2.1: the floating ball remembers where it was dropped. Negative
+  // coordinates are valid (a monitor left of the primary one).
+  const placed = settings.save({
+    ballX: -1500,
+    ballY: 240,
+    ballDisplayId: 987654
+  })
+  assert.equal(placed.ballX, -1500)
+  assert.equal(placed.ballY, 240)
+  assert.equal(placed.ballDisplayId, 987654)
+  const roundedBall = settings.save({
+    ballX: 12.6,
+    ballY: -3.4,
+    ballDisplayId: 7.5
+  })
+  assert.equal(roundedBall.ballX, 13)
+  assert.equal(roundedBall.ballY, -3)
+  assert.equal(roundedBall.ballDisplayId, 8)
+  const badBall = settings.save({ ballX: 'left', ballY: null, ballDisplayId: {} })
+  assert.equal(badBall.ballX, null)
+  assert.equal(badBall.ballY, null)
+  assert.equal(badBall.ballDisplayId, null)
 
   const bad = settings.save({
     fontScale: 'huge',

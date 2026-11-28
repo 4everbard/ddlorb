@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 
-import type { BoardData } from '../shared/tasks'
+import type { BoardData, DataNotice } from '../shared/tasks'
 import type { AppStatus } from '../shared/app'
 import type { OrbPickResult, Settings } from '../shared/settings'
 import type { UpdateCheckResult } from '../shared/update'
@@ -9,6 +9,8 @@ import type { UpdateCheckResult } from '../shared/update'
 const tasks = {
   get: (): Promise<BoardData> =>
     ipcRenderer.invoke('tasks:get') as Promise<BoardData>,
+  getNotice: (): Promise<DataNotice | null> =>
+    ipcRenderer.invoke('tasks:notice') as Promise<DataNotice | null>,
   save: (next: BoardData): Promise<BoardData> =>
     ipcRenderer.invoke('tasks:save', next) as Promise<BoardData>,
   onChanged: (callback: (next: BoardData) => void): (() => void) => {

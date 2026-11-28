@@ -20,6 +20,11 @@ export type Settings = {
   headerBadge: string
   /** Header wordmark (default "DASHBOARD"). */
   headerTitle: string
+  /** Last dragged ball position in screen DIP; null = built-in default spot. */
+  ballX: number | null
+  ballY: number | null
+  /** Display the ball was last dropped on; used to survive monitor changes. */
+  ballDisplayId: number | null
 }
 
 /**
@@ -45,7 +50,23 @@ export const DEFAULT_SETTINGS: Settings = {
   orbY: 0,
   orbRing: true,
   headerBadge: '01',
-  headerTitle: 'DASHBOARD'
+  headerTitle: 'DASHBOARD',
+  ballX: null,
+  ballY: null,
+  ballDisplayId: null
+}
+
+/** Screen coordinates are DIPs; keep absurd values out of the window manager. */
+const BALL_COORD_LIMIT = 100_000
+
+function cleanBallCoord(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.max(-BALL_COORD_LIMIT, Math.min(BALL_COORD_LIMIT, Math.round(value)))
+}
+
+function cleanDisplayId(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.round(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -92,6 +113,9 @@ export function normalizeSettings(input: unknown): Settings {
     orbY: clampNumber(input.orbY, -maxOffset, maxOffset, 0),
     orbRing: input.orbRing !== false,
     headerBadge: cleanLabel(input.headerBadge, 2, '01'),
-    headerTitle: cleanLabel(input.headerTitle, 20, 'DASHBOARD')
+    headerTitle: cleanLabel(input.headerTitle, 20, 'DASHBOARD'),
+    ballX: cleanBallCoord(input.ballX),
+    ballY: cleanBallCoord(input.ballY),
+    ballDisplayId: cleanDisplayId(input.ballDisplayId)
   }
 }

@@ -23,7 +23,7 @@ Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任�
 | **日历** | 单页滚动：月视图（左上角四类形状标记：● 标注 / ■ 已完成 / □ 未完成 / ▬ 笔记）→ 选中日期的四张折叠卡「标记 / 已完成·归档任务 / 未完成任务 / 笔记」；标记可增改删；任务与笔记只读，可跳转或删除 |
 | **设置** | 主题色与字体色；顶部圆形标记与标题；悬浮球图标上传（拖动裁剪 + 1–3 倍缩放）；进度环开关；开机自启与桌面快捷方式 |
 
-**悬浮球**：透明窗口，显示进度环；拖动 / 贴边 / 圆外点击穿透；单击开关面板。球窗口与面板读取同一份设置和同一张球心图，改色 / 换图立即同步。
+**悬浮球**：透明窗口，显示进度环；拖动 / 贴边 / 圆外点击穿透；单击开关面板。球窗口与面板读取同一份设置和同一张球心图，改色 / 换图立即同步。拖动结束把位置（`ballX` / `ballY` + 显示器 id）写进设置，重启回到原处；启动和显示器增减时按 `getAllDisplays()` 夹回可见区域。
 
 **桌面集成**：托盘菜单（打开面板 / 显示球 / 开机自启 / 退出）、`Ctrl+Shift+Space` 全局快捷键、单实例、开机自启、自动更新提示（只提示，不自动替换）。
 
@@ -42,7 +42,7 @@ pnpm start
 
 ```powershell
 pnpm typecheck
-pnpm test:store   # JSON 持久化 / .bak / 坏文件恢复 / 旧字段读时丢弃
+pnpm test:store   # JSON 持久化 / .bak / 按段容错 / 整份隔离提示 / 首启空 board
 pnpm test:l3      # 开机自启参数 / 默认关 / 失败回读 / 托盘菜单模型
 pnpm test:update  # 更新版本比较 / feed 校验 / 本地 HTTP
 pnpm build
@@ -51,7 +51,8 @@ pnpm build
 真实 Electron + CDP 截图脚本（需要完整访问权限，Electron 的 Mojo IPC 用命名管道）：
 
 ```powershell
-node scripts/cdp-shot-current.mjs      # 重新生成 design/v02-*.png
+node scripts/cdp-shot-current.mjs     # 重新生成 design/v02-*.png
+node scripts/cdp-shot-v021.mjs        # 重新生成 design/v021-*.png（空状态 / 快捷方式结果）
 ```
 
 > 开发过程中的其它一次性 CDP 验证脚本没有随开源版发布——它们绑定当时的界面结构，
@@ -63,8 +64,8 @@ node scripts/cdp-shot-current.mjs      # 重新生成 design/v02-*.png
 
 - dev：`%APPDATA%\MIKUBOARD-dev`；当前 DSH 沙箱不能写 `%APPDATA%` 时，`pnpm start` 回退到 `app\.tmp\dev-userdata`。
 - 打包版：`%APPDATA%\DDLORB`（旧版 `%APPDATA%\MIKUBOARD` 不会自动迁移；复制命令见根 README）。
-- 任务 / 笔记 / 标记 / 归档：`<userData>\data\tasks.json`，信封 `{ tasks, archived, notes, annotations }`。保存先写 `.tmp` 再 rename，旧文件留 `.bak`，坏文件改名为 `.corrupt-<timestamp>` 后回 seed；旧字段（已移除的功能）读时丢弃，不做迁移。
-- 设置：`<userData>\settings.json`，字段 `accentColor / foregroundColor / orbImage`（旧文件里的 `fontScale` 读时忽略）；同样原子写 + `.bak` + 坏文件隔离。
+- 任务 / 笔记 / 标记 / 归档：`<userData>\data\tasks.json`，信封 `{ tasks, archived, notes, annotations }`。保存先写 `.tmp` 再 rename，旧文件留 `.bak`。**首启写空 board，不写演示数据**。读文件时按段容错：某一段（例如 `tasks` 不是数组）坏了只回退那一段，笔记 / 标注 / 归档照常读出，面板顶部显示提示；只有整个文件不是合法 JSON 时才改名为 `.corrupt-<timestamp>` 整份隔离，并在提示里给完整路径。旧字段（已移除的功能）读时丢弃，不做迁移。
+- 设置：`<userData>\settings.json`，字段 `accentColor / foregroundColor / orbImage / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId`（旧文件里的 `fontScale` 读时忽略）；同样原子写 + `.bak` + 坏文件隔离。`ball*` 是悬浮球最后一次拖放的位置，启动时按当前显示器校正。
 - 自定义球心：`<userData>\orb.<ext>`（单文件；重新选择会先删旧文件）。
 
 主题色 / 字体色在渲染层按固定公式派生 `--accent* / --bg / --surface* / --text*` 写到 `<html>`；字段为 `null` 时使用 `styles.css` 的默认值。
@@ -84,10 +85,12 @@ node scripts/cdp-shot-current.mjs      # 重新生成 design/v02-*.png
 
 ## 截图
 
-当前（2026-11-27）：
+当前（2026-11-28，v0.2.1 修复批 A）：
 
 | 文件 | 内容 |
 |---|---|
+| `design/v021-empty-state.png` | 首启空状态（磁盘上是空 board，没有演示任务） |
+| `design/v021-shortcut-dialog.png` | 创建桌面快捷方式后的结果提示（截图脚本使用临时 profile 和临时桌面目录） |
 | `design/v02-tasks.png` | 任务页 |
 | `design/v02-notes.png` | 笔记页 |
 | `design/v02-calendar.png` | 日历页 |
@@ -100,9 +103,11 @@ node scripts/cdp-shot-current.mjs      # 重新生成 design/v02-*.png
 cd app
 pnpm build
 node scripts/cdp-shot-current.mjs
+node scripts/cdp-shot-v021.mjs
 ```
 
-脚本使用临时 `userData`（`app/.tmp/shot-v02`）和示意数据，不会碰真实任务；四页用默认主题，球图用橙色主题 + `resources/icon.png` 演示自定义球心。
+`cdp-shot-current.mjs` 使用临时 `userData`（`app/.tmp/shot-v02`），在启动后通过 `tasks.save` 把示意数据注入**自己的临时 profile**，不会碰真实任务，也不依赖 `seed`；四页用默认主题，球图用橙色主题 + `resources/icon.png` 演示自定义球心。
+`cdp-shot-v021.mjs` 使用 `app/.tmp/shot-v021`，先验证首启确实是空 board 再截空状态；快捷方式写到 `app/.tmp/shot-v021/desktop`（`MIKUBOARD_SHORTCUT_TEST_DIR` 测试钩子），不碰真实桌面。
 
 ## 目录
 

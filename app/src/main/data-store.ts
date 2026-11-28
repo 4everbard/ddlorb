@@ -6,7 +6,10 @@
  * - no data migration: old `subtasks` / `memos` fields are dropped on read
  * - write to `tasks.json.tmp`, then rename over the target
  * - keep the previous good file as `tasks.json.bak`
- * - quarantine unreadable JSON as `tasks.json.corrupt-<timestamp>` and reseed
+ * - a damaged section only resets that section; the other arrays are kept
+ * - only unparseable JSON is quarantined as `tasks.json.corrupt-<timestamp>`,
+ *   and the panel is told the new path (no silent reseed)
+ * - a brand-new profile starts empty; no demo tasks are written
  *
  * No native dependencies: plain JSON + node:fs.
  */
@@ -25,11 +28,14 @@ import {
   createSeedBoard,
   isDone,
   normalizeBoard,
+  normalizeBoardSections,
   rollDailyTask,
   rollWeeklyTask,
   shouldArchive,
   type ArchivedTask,
-  type BoardData
+  type BoardData,
+  type BoardSection,
+  type DataNotice
 } from '../shared/tasks'
 
 export type ArchiveResult = {
@@ -42,6 +48,8 @@ export type TaskStore = {
   load: () => BoardData
   save: (input: unknown) => BoardData
   archiveDue: (at?: Date) => ArchiveResult
+  /** Last storage problem seen while loading, if any. */
+  notice: () => DataNotice | null
 }
 
 export type TaskStoreOptions = {
@@ -51,6 +59,13 @@ export type TaskStoreOptions = {
 
 const timestamp = (): string => new Date().toISOString().replace(/[:.]/g, '-')
 
+const SECTION_LABELS: Record<BoardSection, string> = {
+  tasks: '任务',
+  archived: '归档',
+  notes: '笔记',
+  annotations: '标注'
+}
+
 export function createTaskStore(
   directory: string,
   options: TaskStoreOptions = {}
@@ -59,6 +74,8 @@ export function createTaskStore(
   const tempFile = `${file}.tmp`
   const backupFile = `${file}.bak`
   const now = options.now ?? (() => new Date())
+  let lastNotice: DataNotice | null = null
+  let hasLoaded = false
 
   const ensureDirectory = (): void => {
     mkdirSync(directory, { recursive: true })
@@ -88,34 +105,81 @@ export function createTaskStore(
     }
   }
 
-  const seed = (): BoardData => {
-    const data = createSeedBoard(now())
-    writeAtomic(data)
+  /** First launch / unreadable file: start empty, never with demo tasks. */
+  const writeEmptyBoard = (): BoardData => {
+    const data = createSeedBoard()
+    try {
+      writeAtomic(data)
+    } catch {
+      // If even the empty board cannot be written, keep the app usable in
+      // memory. The next save retries the write.
+    }
     return data
+  }
+
+  const quarantineAndReset = (): BoardData => {
+    const quarantined = quarantine()
+    lastNotice = {
+      kind: 'quarantined',
+      path: quarantined,
+      message: quarantined
+        ? `数据文件无法解析，已隔离到：${quarantined}。本次以空数据启动。`
+        : `数据文件无法解析，且无法改名隔离（文件可能被占用）：${file}。本次以空数据启动。`
+    }
+    return writeEmptyBoard()
   }
 
   const load = (): BoardData => {
     ensureDirectory()
-    if (!existsSync(file)) return seed()
+    hasLoaded = true
+    if (!existsSync(file)) return writeEmptyBoard()
 
+    let parsed: unknown
     try {
       const raw = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
-      return normalizeBoard(JSON.parse(raw))
+      parsed = JSON.parse(raw)
     } catch {
-      quarantine()
-      try {
-        return seed()
-      } catch {
-        // If even the seed cannot be written, keep the app usable in memory.
-        return createSeedBoard(now())
+      return quarantineAndReset()
+    }
+
+    try {
+      const { board, invalidSections } = normalizeBoardSections(parsed)
+      if (invalidSections.length > 0) {
+        const labels = invalidSections.map(
+          (section) => `${SECTION_LABELS[section]}（${section}）`
+        )
+        lastNotice = {
+          kind: 'sections',
+          sections: invalidSections,
+          message: `数据文件的部分内容损坏，已跳过：${labels.join(
+            '、'
+          )}；其余数据已保留。文件：${file}`
+        }
+      } else if (lastNotice?.kind === 'sections') {
+        // The file reads cleanly again (the renderer rewrote it after the
+        // user's next edit), so the old warning no longer applies.
+        lastNotice = null
       }
+      return board
+    } catch {
+      // Root is neither an object nor a task array: nothing can be recovered.
+      return quarantineAndReset()
     }
   }
 
   const save = (input: unknown): BoardData => {
+    // Saving stays strict: a malformed IPC payload must not overwrite the
+    // on-disk file with a half-empty board.
     const data = normalizeBoard(input)
     writeAtomic(data)
+    hasLoaded = true
+    lastNotice = null
     return data
+  }
+
+  const notice = (): DataNotice | null => {
+    if (!hasLoaded) load()
+    return lastNotice
   }
 
   /**
@@ -169,5 +233,5 @@ export function createTaskStore(
     return { board: next, changed: true }
   }
 
-  return { file, load, save, archiveDue }
+  return { file, load, save, archiveDue, notice }
 }

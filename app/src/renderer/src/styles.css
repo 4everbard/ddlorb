@@ -278,6 +278,53 @@ input {
   mix-blend-mode: screen;
 }
 
+/* data notice: a quarantined / partially unreadable tasks.json */
+
+.data-notice {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  border-radius: 10px;
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--text);
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  -webkit-app-region: no-drag;
+}
+
+.data-notice-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.data-notice-close {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.data-notice-close:hover {
+  border-color: var(--line-strong);
+  color: var(--accent-bright);
+}
+
 /* header */
 
 .head {

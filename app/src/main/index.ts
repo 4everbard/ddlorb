@@ -24,7 +24,8 @@ import {
   writeFileSync
 } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
 import { createTaskStore, type TaskStore } from './data-store'
 import { createSettingsStore, type SettingsStore } from './settings-store'
@@ -351,13 +352,92 @@ function startBallHoverPolling(): void {
   }, 50)
 }
 
-function createBallWindow(): void {
-  const area = primaryWorkArea()
+/**
+ * Where the ball should open. A saved position is kept, but it is always
+ * clamped into a display that currently exists: unplugging the monitor the ball
+ * was dropped on must not leave it outside every work area.
+ */
+function resolveBallStart(settings: Settings): { x: number; y: number } {
+  if (settings.ballX === null || settings.ballY === null) {
+    const area = primaryWorkArea()
+    return {
+      x: area.x + area.width - BALL_SIZE - 24,
+      y: area.y + Math.round(area.height * 0.42)
+    }
+  }
+
+  const displays = screen.getAllDisplays()
+  const savedDisplay =
+    settings.ballDisplayId === null
+      ? null
+      : (displays.find(
+          (display) => display.id === settings.ballDisplayId
+        ) ?? null)
+  const area =
+    savedDisplay?.workArea ??
+    screen.getDisplayNearestPoint({
+      x: settings.ballX + BALL_SIZE / 2,
+      y: settings.ballY + BALL_SIZE / 2
+    }).workArea
+  const inset = ballInset(BALL_SIZE, BALL_SIZE)
+  return {
+    x: Math.round(
+      Math.max(
+        area.x - inset.x,
+        Math.min(settings.ballX, area.x + area.width - BALL_SIZE + inset.x)
+      )
+    ),
+    y: Math.round(
+      Math.max(
+        area.y - inset.y,
+        Math.min(settings.ballY, area.y + area.height - BALL_SIZE + inset.y)
+      )
+    )
+  }
+}
+
+/**
+ * Re-clamp a live ball after a monitor is added / removed / rescaled. Drops the
+ * corrected position into settings so the next launch starts where the user
+ * can actually see the ball.
+ */
+function clampBallToVisibleArea(settings: SettingsStore): void {
+  if (!ballWindow || ballWindow.isDestroyed()) return
+  const bounds = ballWindow.getBounds()
+  const display = screen.getDisplayNearestPoint({
+    x: bounds.x + bounds.width / 2,
+    y: bounds.y + bounds.height / 2
+  })
+  const area = display.workArea
+  const inset = ballInset(bounds.width, bounds.height)
+  const x = Math.round(
+    Math.max(
+      area.x - inset.x,
+      Math.min(bounds.x, area.x + area.width - bounds.width + inset.x)
+    )
+  )
+  const y = Math.round(
+    Math.max(
+      area.y - inset.y,
+      Math.min(bounds.y, area.y + area.height - bounds.height + inset.y)
+    )
+  )
+  if (x !== bounds.x || y !== bounds.y) {
+    ballWindow.setPosition(x, y)
+  }
+  settings.save({ ballX: x, ballY: y, ballDisplayId: display.id })
+  debug(
+    `ball reclamped display=${display.id} bounds=${JSON.stringify({ x, y })}`
+  )
+}
+
+function createBallWindow(settings: SettingsStore): void {
+  const start = resolveBallStart(settings.load())
   ballWindow = new BrowserWindow({
     width: BALL_SIZE,
     height: BALL_SIZE,
-    x: area.x + area.width - BALL_SIZE - 24,
-    y: area.y + Math.round(area.height * 0.42),
+    x: start.x,
+    y: start.y,
     icon: appIconPath(),
     transparent: true,
     frame: false,
@@ -439,12 +519,6 @@ function createPanelWindow(): void {
   panelWindow.on('close', (event) => {
     if (!isQuitting) {
       event.preventDefault()
-      panelWindow?.hide()
-    }
-  })
-
-  panelWindow.webContents.on('before-input-event', (_event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') {
       panelWindow?.hide()
     }
   })
@@ -661,13 +735,29 @@ async function runUpdateCheck(
   return result
 }
 
-function createDesktopShortcut(): boolean {
+/**
+ * Where the .lnk goes. The env override exists for the CDP screenshot check so
+ * it can exercise the real PowerShell path without touching the real desktop.
+ */
+function shortcutDirectory(): string {
+  return process.env.MIKUBOARD_SHORTCUT_TEST_DIR || app.getPath('desktop')
+}
+
+const execFileAsync = promisify(execFile)
+
+/**
+ * v0.2.1: this used to be `spawnSync(..., timeout: 15000)` on the IPC thread,
+ * which froze the whole main process (and the panel with it) while PowerShell
+ * started. `execFile` keeps the event loop free; the IPC handler is async and
+ * the renderer already shows a busy / result message.
+ */
+async function createDesktopShortcut(): Promise<boolean> {
   try {
     const target = process.execPath
     const packaged = app.isPackaged
     const args = packaged ? '' : `"${app.getAppPath()}"`
     const cwd = packaged ? dirname(target) : app.getAppPath()
-    const shortcutPath = join(app.getPath('desktop'), 'DDLORB.lnk')
+    const shortcutPath = join(shortcutDirectory(), 'DDLORB.lnk')
     const iconPath = shortcutIconPath()
 
     // WScript.Shell writes IconLocation reliably. Electron's
@@ -684,25 +774,43 @@ $s.IconLocation = $env:MIKUBOARD_SHORTCUT_ICON
 $s.Save()
 `
     const encoded = Buffer.from(script, 'utf16le').toString('base64')
-    const result = spawnSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-      {
-        env: {
-          ...process.env,
-          MIKUBOARD_SHORTCUT_PATH: shortcutPath,
-          MIKUBOARD_SHORTCUT_TARGET: target,
-          MIKUBOARD_SHORTCUT_ARGS: args,
-          MIKUBOARD_SHORTCUT_CWD: cwd,
-          MIKUBOARD_SHORTCUT_ICON: `${iconPath},0`
-        },
-        windowsHide: true,
-        timeout: 15000
+    let ok = false
+    let detail = ''
+    try {
+      await execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+        {
+          env: {
+            ...process.env,
+            MIKUBOARD_SHORTCUT_PATH: shortcutPath,
+            MIKUBOARD_SHORTCUT_TARGET: target,
+            MIKUBOARD_SHORTCUT_ARGS: args,
+            MIKUBOARD_SHORTCUT_CWD: cwd,
+            MIKUBOARD_SHORTCUT_ICON: `${iconPath},0`
+          },
+          windowsHide: true,
+          timeout: 5000,
+          maxBuffer: 1024 * 1024
+        }
+      )
+      ok = existsSync(shortcutPath)
+    } catch (error) {
+      const failure = error as {
+        code?: unknown
+        killed?: boolean
+        stderr?: unknown
+        message?: string
       }
-    )
-    const ok = result.status === 0 && existsSync(shortcutPath)
+      detail = `code=${String(failure.code)} killed=${Boolean(
+        failure.killed
+      )} stderr=${String(failure.stderr ?? failure.message ?? '').slice(
+        0,
+        800
+      )}`
+    }
     debug(
-      `desktop shortcut powershell ok=${ok} status=${result.status} path=${shortcutPath} icon=${iconPath} stderr=${String(result.stderr ?? '').slice(0, 800)}`
+      `desktop shortcut powershell ok=${ok} ${detail} path=${shortcutPath} icon=${iconPath}`
     )
     if (ok) return true
 
@@ -909,6 +1017,10 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
     return board
   })
 
+  // Storage warnings (quarantined file / skipped sections) for the panel. The
+  // store computes them on load, so this is safe to call before tasks:get.
+  ipcMain.handle('tasks:notice', () => store.notice())
+
   ipcMain.handle('tasks:save', (event, input: unknown) => {
     store.save(input)
     const { board } = store.archiveDue()
@@ -1085,6 +1197,15 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
     const maxY = area.y + area.height - bounds.height + inset.y
     const y = Math.min(Math.max(minY, bounds.y), maxY)
     ballWindow.setPosition(Math.round(x), Math.round(y))
+    // Persist the drop position (and its display) so a restart puts the ball
+    // back where the user left it. The startup path re-clamps it to whatever
+    // displays still exist.
+    const display = screen.getDisplayNearestPoint(cursor)
+    settings.save({
+      ballX: Math.round(x),
+      ballY: Math.round(y),
+      ballDisplayId: display.id
+    })
     ballDragging = false
     dragOrigin = null
     dragWindowOrigin = null
@@ -1113,7 +1234,9 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
     setBallVisible(Boolean(input))
   )
 
-  ipcMain.handle('app:desktop-shortcut:create', () => createDesktopShortcut())
+  ipcMain.handle('app:desktop-shortcut:create', async () =>
+    createDesktopShortcut()
+  )
 
   ipcMain.handle('app:update:check', () => runUpdateCheck(false, false))
 
@@ -1264,7 +1387,7 @@ app.whenReady().then(() => {
   )
   debug(`global shortcut registered=${shortcutRegistered}`)
 
-  createBallWindow()
+  createBallWindow(settingsStore)
   createPanelWindow()
   try {
     createTray()
@@ -1273,6 +1396,14 @@ app.whenReady().then(() => {
     debug(`tray failed: ${String(error)}`)
   }
   debug('windows + tray created')
+
+  // Unplugging a monitor must not strand the ball off-screen. Re-clamp (and
+  // persist) whenever the display topology changes.
+  screen.on('display-removed', () => clampBallToVisibleArea(settingsStore))
+  screen.on('display-added', () => clampBallToVisibleArea(settingsStore))
+  screen.on('display-metrics-changed', () =>
+    clampBallToVisibleArea(settingsStore)
+  )
 
   // Advisory update check: startup (after the windows settle) + once a day.
   // Nothing is downloaded or executed; the prompt only opens a download URL.

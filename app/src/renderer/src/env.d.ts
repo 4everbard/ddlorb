@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { BoardData } from '../../shared/tasks'
+import type { BoardData, DataNotice } from '../../shared/tasks'
 import type { AppStatus } from '../../shared/app'
 import type { OrbPickResult, Settings } from '../../shared/settings'
 import type { UpdateCheckResult } from '../../shared/update'
@@ -12,6 +12,7 @@ declare global {
     mikuboard?: {
       tasks?: {
         get: () => Promise<BoardData>
+        getNotice: () => Promise<DataNotice | null>
         save: (data: BoardData) => Promise<BoardData>
         onChanged: (callback: (data: BoardData) => void) => () => void
       }

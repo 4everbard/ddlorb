@@ -15,6 +15,7 @@ import {
   fromDateAndTimeLocal,
   isDone,
   isTaskOverdue,
+  localDateKey,
   progressOf,
   remainingCount,
   toDateLocal,
@@ -22,6 +23,7 @@ import {
   weeklyDueIso,
   type Annotation,
   type ArchivedTask,
+  type DataNotice,
   type Note,
   type Task
 } from './store'
@@ -161,12 +163,11 @@ type ConfirmDelete =
 
 type SortDrag = { kind: 'task'; id: string }
 
-function formatDate(): {
+function formatDate(now: Date): {
   monthDay: string
   year: string
   weekday: string
 } {
-  const now = new Date()
   const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
     .format(now)
     .toUpperCase()
@@ -359,7 +360,6 @@ function DragHandle({
 }
 
 function Panel() {
-  const date = useMemo(formatDate, [])
   const {
     tasks,
     archived,
@@ -381,6 +381,10 @@ function Panel() {
   const [daily, setDaily] = useState(false)
   const [weeklyDay, setWeeklyDay] = useState<number | null>(null)
   const [now, setNow] = useState(() => new Date())
+  // The header date keys off the local day so an open panel rolls over at
+  // midnight instead of showing yesterday until the next mount.
+  const dateKey = localDateKey(now)
+  const date = useMemo(() => formatDate(now), [dateKey])
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDelete | null>(
     null
   )
@@ -396,12 +400,15 @@ function Panel() {
   const [orbMessage, setOrbMessage] = useState<string | null>(null)
   const [orbBusy, setOrbBusy] = useState(false)
   const [linkPanelOpen, setLinkPanelOpen] = useState(false)
+  const [dataNotice, setDataNotice] = useState<DataNotice | null>(null)
   const addRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<{ id: string; rect: DOMRect } | null>(null)
   const confirmOpenRef = useRef(false)
+  const linkPanelOpenRef = useRef(false)
   const skipTitleBlur = useRef(false)
 
   confirmOpenRef.current = Boolean(confirmDelete)
+  linkPanelOpenRef.current = linkPanelOpen
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
@@ -431,17 +438,46 @@ function Panel() {
     return () => window.clearInterval(timer)
   }, [])
 
+  // Escape is owned entirely by the renderer (the main process no longer hides
+  // the panel on a global key event). Priority: confirm layer → link layer →
+  // open popover (its own listener closes it) → text field → close the panel.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null
       const typing =
-        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        Boolean(target?.isContentEditable)
       if (event.key === 'Escape') {
-        if (typing || confirmOpenRef.current) return
+        if (confirmOpenRef.current) {
+          event.preventDefault()
+          setConfirmDelete(null)
+          return
+        }
+        if (linkPanelOpenRef.current) {
+          event.preventDefault()
+          setLinkPanelOpen(false)
+          return
+        }
+        // Date / time / repeat / note-link menus register their own Escape
+        // listener; closing only the menu must not also close the panel.
+        if (
+          document.querySelector(
+            '.date-menu, .time-menu, .repeat-menu, .note-task-menu'
+          )
+        ) {
+          return
+        }
+        if (typing) return
         window.mikuboard?.closePanel()
         return
       }
-      if (!typing && !confirmOpenRef.current && event.key.toLowerCase() === 'n') {
+      if (
+        !typing &&
+        !confirmOpenRef.current &&
+        !linkPanelOpenRef.current &&
+        event.key.toLowerCase() === 'n'
+      ) {
         event.preventDefault()
         setTab('tasks')
         setMultiSelect(false)
@@ -453,17 +489,22 @@ function Panel() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  // Storage warnings from the main process: a quarantined file or a skipped
+  // section is surfaced here instead of silently reseeding.
   useEffect(() => {
-    if (!confirmDelete) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setConfirmDelete(null)
-      }
+    let alive = true
+    void window.mikuboard?.tasks
+      ?.getNotice()
+      .then((notice) => {
+        if (alive) setDataNotice(notice)
+      })
+      .catch(() => {
+        // A missing notice must not block the panel.
+      })
+    return () => {
+      alive = false
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [confirmDelete])
+  }, [])
 
   // Font scale lives in settings.json; the panel only maps it to a CSS var.
   useEffect(() => {
@@ -1093,6 +1134,21 @@ function Panel() {
             ×
           </button>
         </header>
+
+        {dataNotice && (
+          <div className="data-notice" role="alert">
+            <span className="data-notice-text">{dataNotice.message}</span>
+            <button
+              className="data-notice-close"
+              type="button"
+              aria-label="关闭提示"
+              title="关闭提示"
+              onClick={() => setDataNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="body">
           {tab === 'tasks' && (

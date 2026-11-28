@@ -53,22 +53,29 @@ export type BoardData = {
   annotations: Annotation[]
 }
 
+export type BoardSection = keyof BoardData
+
+/**
+ * Something the storage layer had to work around while reading `tasks.json`.
+ * The panel shows it instead of silently dropping data.
+ */
+export type DataNotice =
+  | {
+      kind: 'quarantined'
+      /** Renamed file, or null when the rename itself failed. */
+      path: string | null
+      message: string
+    }
+  | {
+      kind: 'sections'
+      sections: BoardSection[]
+      message: string
+    }
+
 export const STORAGE_KEY = 'mikuboard.tasks.v1'
 export const BOARD_STORAGE_KEY = 'mikuboard.board.v1'
 
 const pad = (value: number): string => String(value).padStart(2, '0')
-
-function atTimeIso(
-  offsetDays: number,
-  hours: number,
-  minutes: number,
-  now: Date
-): string {
-  const date = new Date(now)
-  date.setDate(date.getDate() + offsetDays)
-  date.setHours(hours, minutes, 0, 0)
-  return date.toISOString()
-}
 
 /** End of a local day, used by the "今天 / 明天" deadline presets. */
 export function endOfDayIso(offsetDays = 0, now = new Date()): string {
@@ -78,54 +85,17 @@ export function endOfDayIso(offsetDays = 0, now = new Date()): string {
   return date.toISOString()
 }
 
-export function createSeedTasks(now = new Date()): Task[] {
-  return [
-    {
-      id: 't1',
-      title: '发布 mikuboard v0.1',
-      dueAt: atTimeIso(6, 23, 59, now),
-      daily: false,
-      weeklyDay: null,
-      pinned: false,
-      manual: 67,
-      completedAt: null
-    },
-    {
-      id: 't2',
-      title: '交设计稿',
-      dueAt: atTimeIso(0, 18, 0, now),
-      daily: false,
-      weeklyDay: null,
-      pinned: false,
-      manual: 40,
-      completedAt: null
-    },
-    {
-      id: 't3',
-      title: '背 20 个单词',
-      dueAt: atTimeIso(0, 7, 0, now),
-      daily: true,
-      weeklyDay: null,
-      pinned: false,
-      manual: 100,
-      completedAt: now.toISOString()
-    },
-    {
-      id: 't4',
-      title: '周报',
-      dueAt: atTimeIso(-1, 18, 0, now),
-      daily: false,
-      weeklyDay: null,
-      pinned: false,
-      manual: 72,
-      completedAt: null
-    }
-  ]
-}
-
-export function createSeedBoard(now = new Date()): BoardData {
+/**
+ * A brand-new profile starts with an empty board.
+ *
+ * v0.2.0 seeded four demo tasks into the real data file on first launch; one of
+ * them carried the retired "mikuboard" product name and showed up on the very
+ * first screen. Demo content for screenshots is injected by the screenshot
+ * script into its own throwaway profile instead.
+ */
+export function createSeedBoard(): BoardData {
   return {
-    tasks: createSeedTasks(now),
+    tasks: [],
     archived: [],
     notes: [],
     annotations: []
@@ -333,6 +303,80 @@ export function normalizeBoard(input: unknown): BoardData {
     notes: normalizeNotes(input.notes),
     annotations: normalizeAnnotations(input.annotations)
   }
+}
+
+export type BoardSectionsResult = {
+  board: BoardData
+  /** Sections that existed in the file but could not be read at all. */
+  invalidSections: BoardSection[]
+}
+
+/**
+ * Read-tolerant variant used by the store when loading from disk.
+ *
+ * A damaged section only resets that section; every other array is still read
+ * entry by entry. This is why a broken `tasks` key must not quarantine notes,
+ * annotations or the archive. Only a file that cannot be parsed as JSON at all
+ * (or whose root is not an object / task array) is quarantined by the caller.
+ */
+export function normalizeBoardSections(
+  input: unknown
+): BoardSectionsResult {
+  if (Array.isArray(input)) {
+    try {
+      return {
+        board: {
+          tasks: normalizeTasks(input),
+          archived: [],
+          notes: [],
+          annotations: []
+        },
+        invalidSections: []
+      }
+    } catch {
+      return {
+        board: {
+          tasks: [],
+          archived: [],
+          notes: [],
+          annotations: []
+        },
+        invalidSections: ['tasks']
+      }
+    }
+  }
+  if (!isRecord(input)) {
+    throw new Error('board data must be an object or a task array')
+  }
+
+  const invalidSections: BoardSection[] = []
+  const readSection = <T>(
+    key: BoardSection,
+    normalize: (value: unknown) => T[]
+  ): T[] => {
+    const raw = input[key]
+    // A missing key is an empty section, not a corrupt one: older envelopes
+    // and hand-written files may legitimately omit arrays.
+    if (raw === undefined) return []
+    if (!Array.isArray(raw)) {
+      invalidSections.push(key)
+      return []
+    }
+    try {
+      return normalize(raw)
+    } catch {
+      invalidSections.push(key)
+      return []
+    }
+  }
+
+  const board: BoardData = {
+    tasks: readSection('tasks', normalizeTasks),
+    archived: readSection('archived', normalizeArchived),
+    notes: readSection('notes', normalizeNotes),
+    annotations: readSection('annotations', normalizeAnnotations)
+  }
+  return { board, invalidSections }
 }
 
 /** v0.2: progress is always the hand-set value; nothing computes it. */

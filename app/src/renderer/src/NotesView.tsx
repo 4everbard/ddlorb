@@ -101,6 +101,7 @@ function NoteCard({
   const [draft, setDraft] = useState(note.text)
   const pickerRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
+  const skipBlurRef = useRef(false)
 
   useEffect(() => {
     if (!editing) return
@@ -248,7 +249,21 @@ function NoteCard({
           placeholder="写点什么…（失焦自动保存）"
           aria-label="笔记内容"
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            // Cancel the edit without writing it back, and without letting the
+            // panel's Escape handler close the whole window.
+            event.preventDefault()
+            event.stopPropagation()
+            skipBlurRef.current = true
+            setDraft(note.text)
+            onClose()
+          }}
           onBlur={() => {
+            if (skipBlurRef.current) {
+              skipBlurRef.current = false
+              return
+            }
             if (draft !== note.text) onUpdate({ text: draft })
             onClose()
           }}

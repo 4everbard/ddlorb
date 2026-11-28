@@ -69,3 +69,11 @@
 - 2026-10-18：**截止只选日期**：新建 / 详情改为“日期 + 可选时间”；时间留空存当天 23:59，按日期型显示（`10.20` / `今天` / `明天`，不带时间）；填时间才显示时分。新增 `toDateLocal` / `toTimeLocal` / `fromDateAndTimeLocal` / `isDateOnlyDue`。`formatDueAt` 的日期型“昨天”也不显示 23:59。验收 `pnpm test:store` + `scripts/cdp-daily-date-check.mjs`。
 - 2026-10-18：**L4.1 重打包**：用户明确要求后执行 `pnpm dist`，生成 `release/MIKUBOARD-0.1.0-win.zip`（155,754,172 bytes，23:53，SHA256 `6AA19240…5BB5C4`），包含每天循环、日期截止、自动更新提示（`UPDATE_FEED_URL` 已指向公开 Gist）、托盘 / 开机自启、AI mock/BYOK；zip 78 项，含 `MIKUBOARD.exe` / `resources/app.asar`，无 `tasks.json` / `ai-settings.json` / `data/`；`app.asar` 101 项。L3 备份 `MIKUBOARD-0.1.0-win-l3.zip`，L2 备份 `MIKUBOARD-0.1.0-win-l2.zip`。打包版冒烟 `packaged=true` / `trayCreated=true` / `updateFeedConfigured=true`。
 - 2026-10-19 00:08：**自动更新检查验收成功**。Gist `version=0.1.0`、`downloadUrl` 先指向 `https://github.com/4everbard/mikuboard/releases`；用户桌面点托盘“检查更新…”显示“已是最新版本 v0.1.0”，不再报下载地址无效。基线不提示更新；真正发 0.1.1 时再把 `downloadUrl` 换成公开 / 网盘 zip 链接。
+- 2026-11-28：**v0.2.1 修复批 A（6 条）**。
+  - **快捷方式异步化**：`spawnSync(powershell, timeout 15000)` 会冻结主进程，改成 `promisify(execFile)` + 5 秒超时，IPC handler 变 async；保留 `shell.writeShortcutLink` 兜底。用 CDP 验证创建期间第二个 IPC 仍 0ms 返回、面板可关闭。
+  - **数据按段容错**：`normalizeBoardSections()` 在 load 时逐段 try/catch，某段坏了只回退该段；只有整份 JSON 不可解析才改名为 `.corrupt-*`。`TaskStore.notice()` 把损坏段或隔离路径交给面板顶部 `role=alert` 提示，不再静默 seed。保存仍走严格 `normalizeBoard()`，坏 IPC 负载不会写盘。
+  - **Escape 归渲染层**：删除 main 的 `before-input-event` 全局 hide；面板按「确认弹层 > 关联弹层 > 打开中的日期/时间/重复/关联菜单 > 文本框 > 关闭面板」处理。笔记 textarea 的 Esc 取消编辑且不落盘（blur 保存加 skip 标志）；日期/时间菜单补 window 级 Esc（portal 里也能关）。
+  - **首启不写演示数据**：`createSeedBoard()` 改为空 board，删除 4 条演示任务（含旧产品名「发布 mikuboard v0.1」）。截图脚本改为在自己的临时 profile 里 `tasks.save` 注入演示数据；新增 `cdp-shot-v021.mjs` 先断言首启 0 条任务再截图。
+  - **悬浮球位置持久化**：`Settings` 增加 `ballX / ballY / ballDisplayId`；drag-end 落盘，启动和 `display-removed / added / metrics-changed` 时按 `getAllDisplays()` 夹回可见工作区并回写。真机 CDP + OS 光标拖拽验证重启保持。
+  - **日期头跨午夜**：`useMemo(formatDate, [localDateKey(now)])`，30 秒定时器跨日后标题日期跟着变；CDP 假时钟 +24h 验证。
+  - 版本号仍是 `0.2.0`（本批不动 version / 不打包）；截图 header 也仍是 v0.2.0，发 0.2.1 前再统一 bump。
