@@ -103,7 +103,7 @@ pnpm typecheck  # 类型检查，只检查不改文件
 要生成便携 zip 用 `pnpm dist`，产物在 `app/release/DDLORB-<版本>-win.zip`（不进 git）。
 
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。
-**没有数据库**——数据量小，一个 JSON 文件就够，也方便你直接看、直接备份。
+没有数据库——数据量小，一个 JSON 文件就够，也方便你直接看、直接备份。
 
 - 整体架构与数据流：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 构建与已知限制：[app/README.md](app/README.md)
