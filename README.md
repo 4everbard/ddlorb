@@ -82,8 +82,8 @@ pnpm start
 
 ```
 ddlorb/
-├─ app/                 # Electron 应用（main / preload / renderer）
-│  ├─ src/              # 源码
+├─ app/                 # Electron 应用
+│  ├─ src/              # 源码：main / preload / renderer / shared
 │  ├─ scripts/          # 启动 / 测试 / 截图脚本
 │  ├─ release/          # 打包产物（zip，不进 git）
 │  └─ README.md         # 构建、测试、数据位置、已知限制
@@ -100,7 +100,7 @@ pnpm test       # 单元测试：数据存储 / 开机自启 / 更新检查
 pnpm typecheck  # 类型检查，只检查不改文件
 ```
 
-要生成便携 zip 用 `pnpm dist`。
+要生成便携 zip 用 `pnpm dist`，产物在 `app/release/DDLORB-<版本>-win.zip`（不进 git）。
 
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。
 **没有数据库**——数据量小，一个 JSON 文件就够，也方便你直接看、直接备份。
