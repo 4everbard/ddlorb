@@ -46,7 +46,7 @@ import type { UpdateCheckResult } from '../shared/update'
 app.disableHardwareAcceleration()
 
 const DEBUG = process.env.MIKUBOARD_DEBUG === '1'
-const DEBUG_LOG_MAX_BYTES = 1024 * 1024
+const LOG_MAX_BYTES = 1024 * 1024
 
 /**
  * Runtime logs live in the user data directory, never inside the repo.
@@ -54,17 +54,16 @@ const DEBUG_LOG_MAX_BYTES = 1024 * 1024
  * started (packaged runs often have the exe folder as cwd) and dropped a log
  * next to the portable build.
  */
-function debugLogFile(): string {
+function logFile(): string {
   return join(app.getPath('userData'), 'logs', 'main.log')
 }
 
-function debug(message: string): void {
-  if (!DEBUG) return
+function writeLog(message: string): void {
   try {
-    const file = debugLogFile()
+    const file = logFile()
     mkdirSync(dirname(file), { recursive: true })
     try {
-      if (statSync(file).size > DEBUG_LOG_MAX_BYTES) {
+      if (statSync(file).size > LOG_MAX_BYTES) {
         const rotated = `${file}.1`
         if (existsSync(rotated)) unlinkSync(rotated)
         renameSync(file, rotated)
@@ -78,11 +77,21 @@ function debug(message: string): void {
   }
 }
 
+/** Always recorded: lifecycle events and crashes, so a bug report has context. */
+function log(message: string): void {
+  writeLog(message)
+}
+
+/** Only with MIKUBOARD_DEBUG=1: the noisy per-event detail. */
+function debug(message: string): void {
+  if (DEBUG) writeLog(message)
+}
+
 process.on('uncaughtException', (error) => {
-  debug(`uncaughtException ${error.stack ?? error.message}`)
+  log(`uncaughtException ${error.stack ?? error.message}`)
 })
 process.on('unhandledRejection', (reason) => {
-  debug(`unhandledRejection ${String(reason)}`)
+  log(`unhandledRejection ${String(reason)}`)
 })
 
 /**
@@ -153,7 +162,7 @@ let ballDragging = false
 
 const BALL_HIT_RADIUS = BALL_SIZE / 2
 
-debug(
+log(
   `boot electron=${process.versions.electron} node=${process.versions.node} argv=${process.argv.join(' ')}`
 )
 
@@ -1296,7 +1305,7 @@ function createTray(): void {
     tray.setToolTip('DDLORB')
     tray.setContextMenu(Menu.buildFromTemplate(trayTemplate()))
     tray.on('click', () => openPanel())
-    debug('tray created')
+    log('tray created')
   } catch (error) {
     // A missing tray icon (or a shell that refuses one) must never take down
     // the panel or the ball.
@@ -1317,7 +1326,9 @@ app.whenReady().then(() => {
     app.quit()
     return
   }
-  debug('app ready')
+  log(
+    `app ready v${app.getVersion()} packaged=${app.isPackaged} electron=${process.versions.electron}`
+  )
   loginItem = createLoginItemController(
     {
       get: (options) => app.getLoginItemSettings(options).openAtLogin,
@@ -1381,7 +1392,7 @@ app.whenReady().then(() => {
     // A missing tray icon must not take down the ball or the panel.
     debug(`tray failed: ${String(error)}`)
   }
-  debug('windows + tray created')
+  log('windows + tray created')
 
   // Unplugging a monitor must not strand the ball off-screen. Re-clamp (and
   // persist) whenever the display topology changes.
@@ -1431,7 +1442,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
-  debug('before-quit')
+  log('before-quit')
   isQuitting = true
   if (ballHoverTimer) {
     clearInterval(ballHoverTimer)
@@ -1464,5 +1475,5 @@ app.on('before-quit', () => {
 })
 
 app.on('quit', () => {
-  debug('quit')
+  log('quit')
 })
