@@ -70,6 +70,18 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 设置是另一份独立文件（`settings.json`），只有少数几个键：主题色、字体色、  
 顶部标识、球心图片与裁剪、进度环开关、球位置。
 
+## 文件在哪
+
+`<userData>` 由 Electron 按应用名给出：开发是 `%APPDATA%\DDLORB-dev`，打包版是 `%APPDATA%\DDLORB`。
+
+| 文件 | 内容 |
+|---|---|
+| `<userData>\data\tasks.json` | 信封 `{ tasks, archived, notes, annotations }` |
+| `<userData>\settings.json` | `accentColor / foregroundColor / orbImage / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId` |
+| `<userData>\orb.<ext>` | 用户上传的球心，单文件；换图时先删旧的 |
+
+球心只接受 png / jpg / jpeg / webp，单张 ≤ 8MB，以 data URL 传给渲染层（不把文件路径暴露给页面）。
+
 ## 存储
 
 实现在 `app/src/main/data-store.ts` / `settings-store.ts`，两处同一套策略：
@@ -92,7 +104,8 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 原因：用户眼里的一天是本地的一天，跨时区/夏令时不该改变“今天”的含义。
 
 截止时间可以是「只有日期」或「日期 + 时间」，两者用同一个字段 `dueAt` 表达，  
-比较时缺失的时间部分补齐到当天 23:59。
+比较时缺失的时间部分补齐到当天 23:59。只选了日期时内部就存 23:59，所以显式选 23:59  
+和只选日期在界面上是同一种显示。
 
 ## 主题
 
@@ -122,6 +135,25 @@ app/src/
 │   └─ styles.css         全部样式（token 在顶部）
 └─ shared/      tasks.ts（模型 + 纯函数）、settings.ts
 ```
+
+## 跑起来 / 打包
+
+```powershell
+cd app
+pnpm install
+pnpm build
+pnpm start        # 启动（dev profile 与打包版互不影响）
+```
+
+`pnpm dev` 在部分虚拟显示驱动（如 Oray 远程桌面）下会让 Electron 启动前崩溃（`0x80000003`）；
+`pnpm start` 用 detached 启动（不继承终端 stdio）+ GPU-off 规避。
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm test` | 三个 node 测试一起跑（存储 / 开机自启 / 更新检查） |
+| `pnpm typecheck` | 类型检查，不产出 |
+| `pnpm build` | 编译到 `app/out/` |
+| `pnpm dist` | 打包成 `app/release/DDLORB-<版本>-win.zip`（不进 git） |
 
 ## 加东西时改哪里
 
