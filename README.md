@@ -90,19 +90,19 @@ ddlorb/
 └─ LICENSE
 ```
 
-改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)。
-同样在**仓库根目录**执行；如果你上一节已经 `cd app` 进来了，跳过第一行：
+改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)。改完跑这两个
+（在仓库根目录执行；已在 `app/` 里就跳过第一行）：
 
 ```powershell
 cd app
-pnpm install     # 第一次：装依赖
-pnpm test        # 单元测试：数据存储 / 开机自启 / 更新检查
-pnpm typecheck   # TypeScript 类型检查，只检查不改文件
-pnpm build       # 编译到 out/（生成便携 zip 用 pnpm dist）
+pnpm test       # 单元测试：数据存储 / 开机自启 / 更新检查
+pnpm typecheck  # 类型检查，只检查不改文件
 ```
 
-技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。  
-**没有数据库**——数据规模小，JSON + 原子写足够，也方便你直接看、直接备份。
+要生成便携 zip 用 `pnpm dist`。
+
+技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。
+**没有数据库**——数据量小，一个 JSON 文件就够，也方便你直接看、直接备份。
 
 - 整体架构与数据流：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 构建与已知限制：[app/README.md](app/README.md)
