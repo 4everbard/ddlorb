@@ -66,6 +66,9 @@ pnpm start
 
 **所有数据都在你自己电脑上**，一个 JSON 文件，随时可以备份或整体拷走。
 
+下表的 `%APPDATA%` 是 Windows 的用户数据目录，实际路径是 `C:\Users\<你的用户名>\AppData\Roaming`
+（在 PowerShell 里写 `$env:APPDATA` 效果相同）。
+
 | 内容                | 位置                                 |
 | ----------------- | ---------------------------------- |
 | 任务 / 笔记 / 标注 / 归档 | `%APPDATA%\DDLORB\data\tasks.json` |
@@ -84,10 +87,9 @@ ddlorb/
 ├─ app/                 # Electron 应用（main / preload / renderer）
 │  ├─ src/              # 源码
 │  ├─ scripts/          # 启动 / 测试 / 截图脚本
-│  ├─ design/           # 截图
 │  ├─ release/          # 打包产物（zip，不进 git）
-│  └─ README.md         # ⭐ 构建、测试、数据位置、已知限制
-├─ docs/                # 设计记录与开发史
+│  └─ README.md         # 构建、测试、数据位置、已知限制
+├─ docs/                # 架构说明、截图、标志源文件
 └─ LICENSE
 ```
 
