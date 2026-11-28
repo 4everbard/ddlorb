@@ -124,6 +124,7 @@ pnpm build
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。  
 **没有数据库**——数据规模小，JSON + 原子写足够，也方便你直接看、直接备份。
 
+- 整体架构与数据流：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 构建与已知限制：[app/README.md](app/README.md)
 - 关键技术决策：[app/DECISIONS.md](app/DECISIONS.md)
 

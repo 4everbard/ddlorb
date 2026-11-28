@@ -47,11 +47,33 @@ import type { UpdateCheckResult } from '../shared/update'
 app.disableHardwareAcceleration()
 
 const DEBUG = process.env.MIKUBOARD_DEBUG === '1'
-const DEBUG_LOG = join(process.cwd(), 'design', 'dev', 'main-debug.log')
+const DEBUG_LOG_MAX_BYTES = 1024 * 1024
+
+/**
+ * Runtime logs live in the user data directory, never inside the repo.
+ * `process.cwd()` used to be used here, which drifted with however the app was
+ * started (packaged runs often have the exe folder as cwd) and dropped a log
+ * next to the portable build.
+ */
+function debugLogFile(): string {
+  return join(app.getPath('userData'), 'logs', 'main.log')
+}
+
 function debug(message: string): void {
   if (!DEBUG) return
   try {
-    appendFileSync(DEBUG_LOG, `${new Date().toISOString()} ${message}\n`)
+    const file = debugLogFile()
+    mkdirSync(dirname(file), { recursive: true })
+    try {
+      if (statSync(file).size > DEBUG_LOG_MAX_BYTES) {
+        const rotated = `${file}.1`
+        if (existsSync(rotated)) unlinkSync(rotated)
+        renameSync(file, rotated)
+      }
+    } catch {
+      // First write, or rotation failed — appending is still fine.
+    }
+    appendFileSync(file, `${new Date().toISOString()} ${message}\n`)
   } catch {
     // Logging must never break startup.
   }
@@ -1291,7 +1313,7 @@ async function captureScreenshots(): Promise<void> {
       app.quit()
       return
     }
-    const dir = join(app.getAppPath(), 'design', 'dev')
+    const dir = join(app.getPath('userData'), 'capture')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
 
     openPanel()
