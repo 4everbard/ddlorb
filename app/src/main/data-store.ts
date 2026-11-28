@@ -14,15 +14,9 @@
  * No native dependencies: plain JSON + node:fs.
  */
 
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync
-} from 'node:fs'
 import { join } from 'node:path'
+
+import { createJsonFile } from './json-file'
 
 import {
   createEmptyBoard,
@@ -57,8 +51,6 @@ export type TaskStoreOptions = {
   now?: () => Date
 }
 
-const timestamp = (): string => new Date().toISOString().replace(/[:.]/g, '-')
-
 const SECTION_LABELS: Record<BoardSection, string> = {
   tasks: '任务',
   archived: '归档',
@@ -70,40 +62,17 @@ export function createTaskStore(
   directory: string,
   options: TaskStoreOptions = {}
 ): TaskStore {
-  const file = join(directory, 'tasks.json')
-  const tempFile = `${file}.tmp`
-  const backupFile = `${file}.bak`
+  const json = createJsonFile(join(directory, 'tasks.json'))
+  const file = json.path
   const now = options.now ?? (() => new Date())
   let lastNotice: DataNotice | null = null
   let hasLoaded = false
 
-  const ensureDirectory = (): void => {
-    mkdirSync(directory, { recursive: true })
-  }
-
   const writeAtomic = (data: BoardData): void => {
-    ensureDirectory()
-    writeFileSync(tempFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
-    if (existsSync(file)) {
-      try {
-        copyFileSync(file, backupFile)
-      } catch {
-        // A failed backup must not block the save.
-      }
-    }
-    renameSync(tempFile, file)
+    json.write(data)
   }
 
-  const quarantine = (): string | null => {
-    if (!existsSync(file)) return null
-    const target = `${file}.corrupt-${timestamp()}`
-    try {
-      renameSync(file, target)
-      return target
-    } catch {
-      return null
-    }
-  }
+  const quarantine = (): string | null => json.quarantine()
 
   /** First launch / unreadable file: start empty, never with demo tasks. */
   const writeEmptyBoard = (): BoardData => {
@@ -130,17 +99,13 @@ export function createTaskStore(
   }
 
   const load = (): BoardData => {
-    ensureDirectory()
+    json.ensureDirectory()
     hasLoaded = true
-    if (!existsSync(file)) return writeEmptyBoard()
 
-    let parsed: unknown
-    try {
-      const raw = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
-      parsed = JSON.parse(raw)
-    } catch {
-      return quarantineAndReset()
-    }
+    const result = json.read()
+    if (result.status === 'missing') return writeEmptyBoard()
+    if (result.status === 'invalid') return quarantineAndReset()
+    const parsed = result.value
 
     try {
       const { board, invalidSections } = normalizeBoardSections(parsed)

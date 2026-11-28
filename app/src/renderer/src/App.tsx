@@ -8,16 +8,13 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react'
 
-import defaultOrb from './assets/ddlorb-logo.png'
 import {
-  averageProgress,
   formatTaskDue,
   fromDateAndTimeLocal,
   isDone,
   isTaskOverdue,
   localDateKey,
   progressOf,
-  remainingCount,
   toDateLocal,
   toTimeLocal,
   weeklyDueIso,
@@ -28,6 +25,7 @@ import {
   type Task
 } from './store'
 import { useTasks } from './useTasks'
+import { Ball } from './BallView'
 import { DateTimeBox } from './DateTimeFields'
 import { EditIcon, PinIcon, TrashIcon } from './icons'
 import { CalendarView } from './CalendarView'
@@ -35,104 +33,10 @@ import { NotesView, NoteQuickAdd, type NoteFilter } from './NotesView'
 import { SettingsView } from './SettingsView'
 import { applyTheme } from './theme'
 import { TabBar, type TabKey } from './TabBar'
+import { RepeatField, WEEKDAY_NAMES, type RepeatChoice } from './RepeatField'
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings'
 
 const uid = (): string => Math.random().toString(36).slice(2, 9)
-
-/** 0=Sunday..6=Saturday, matching Date.getDay(). */
-const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
-
-type RepeatChoice =
-  | { kind: 'none' }
-  | { kind: 'daily' }
-  | { kind: 'weekly'; day: number }
-
-const REPEAT_OPTIONS: Array<{ choice: RepeatChoice; label: string }> = [
-  { choice: { kind: 'none' }, label: '不重复' },
-  { choice: { kind: 'daily' }, label: '每天' },
-  ...[1, 2, 3, 4, 5, 6, 0].map((day) => ({
-    choice: { kind: 'weekly' as const, day },
-    label: `每周${WEEKDAY_NAMES[day]}`
-  }))
-]
-
-function repeatLabel(choice: RepeatChoice): string {
-  if (choice.kind === 'daily') return '每天'
-  if (choice.kind === 'weekly') return `每周${WEEKDAY_NAMES[choice.day]}`
-  return '不重复'
-}
-
-/**
- * The whole bordered field is one button; the menu has no native select
- * arrow, so the "重复" label and value stay inside the same click target.
- */
-function RepeatField({
-  choice,
-  onChange
-}: {
-  choice: RepeatChoice
-  onChange: (choice: RepeatChoice) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (event: MouseEvent): void => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div className="repeat-field" ref={ref}>
-      <button
-        className="repeat-field-btn"
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`重复：${repeatLabel(choice)}`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="repeat-field-label">重复</span>
-        <span className="repeat-field-value">{repeatLabel(choice)}</span>
-      </button>
-      {open && (
-        <div className="repeat-menu" role="listbox" aria-label="重复方式">
-          {REPEAT_OPTIONS.map((option) => (
-            <button
-              className={`repeat-option ${
-                repeatLabel(option.choice) === repeatLabel(choice) ? 'on' : ''
-              }`}
-              type="button"
-              role="option"
-              aria-selected={
-                repeatLabel(option.choice) === repeatLabel(choice)
-              }
-              key={option.label}
-              onClick={() => {
-                onChange(option.choice)
-                setOpen(false)
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 const notePreview = (note: Note): string => {
   const trimmed = note.text.trim()
@@ -183,158 +87,6 @@ function formatDate(now: Date): {
 function App() {
   const role = new URLSearchParams(window.location.search).get('win')
   return role === 'ball' ? <Ball /> : <Panel />
-}
-
-function Ball() {
-  const [hover, setHover] = useState(false)
-  const [orbUrl, setOrbUrl] = useState<string | null>(null)
-  const [orbCrop, setOrbCrop] = useState({ zoom: 1, x: 0, y: 0 })
-  const [orbRing, setOrbRing] = useState(true)
-  const dragRef = useRef<{ pointerId: number } | null>(null)
-  const { tasks } = useTasks({ readOnly: true })
-
-  // The ball window follows the same accent / text colours and orb image as
-  // the panel, refreshed whenever the main process broadcasts a settings save.
-  useEffect(() => {
-    const settingsApi = window.mikuboard?.settings
-    const orbApi = window.mikuboard?.orb
-    let alive = true
-    const refreshOrb = (): void => {
-      void orbApi
-        ?.get()
-        .then((url) => {
-          if (alive) setOrbUrl(url)
-        })
-        .catch(() => {
-          // The built-in orb stays as a fallback.
-        })
-    }
-    void settingsApi
-      ?.get()
-      .then((loaded) => {
-        if (!alive) return
-        applyTheme(loaded.accentColor, loaded.foregroundColor)
-        setOrbCrop({
-          zoom: loaded.orbZoom,
-          x: loaded.orbX,
-          y: loaded.orbY
-        })
-        setOrbRing(loaded.orbRing)
-        refreshOrb()
-      })
-      .catch(() => {
-        // Defaults already apply.
-      })
-    const unsubscribe = settingsApi?.onChanged?.((next) => {
-      applyTheme(next.accentColor, next.foregroundColor)
-      setOrbCrop({ zoom: next.orbZoom, x: next.orbX, y: next.orbY })
-      setOrbRing(next.orbRing)
-      refreshOrb()
-    })
-    return () => {
-      alive = false
-      unsubscribe?.()
-    }
-  }, [])
-  const summary = useMemo(
-    () => ({
-      remaining: remainingCount(tasks),
-      pct: averageProgress(tasks)
-    }),
-    [tasks]
-  )
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0 || dragRef.current) return
-    event.preventDefault()
-    dragRef.current = { pointerId: event.pointerId }
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId)
-    } catch {
-      // Capture is a convenience; the main process tracks the cursor itself.
-    }
-    window.mikuboard?.dragStart()
-  }
-
-  const finishDrag = (
-    event: ReactPointerEvent<HTMLDivElement>,
-    openPanelIfClick: boolean
-  ): void => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      try {
-        event.currentTarget.releasePointerCapture(event.pointerId)
-      } catch {
-        // The window may have moved enough to drop capture already.
-      }
-    }
-    endDrag(openPanelIfClick)
-  }
-
-  const endDrag = (openPanelIfClick: boolean): void => {
-    if (!dragRef.current) return
-    dragRef.current = null
-    const api = window.mikuboard
-    if (!api?.dragEnd) return
-    void api
-      .dragEnd()
-      .then((moved) => {
-        if (openPanelIfClick && !moved) api.togglePanel?.()
-      })
-      .catch(() => {
-        // A failed drag-end must not throw into React's event handler.
-      })
-  }
-
-  // Pointer capture can be dropped when the window moves under the cursor.
-  // Keep a window-level fallback so a release still ends the drag.
-  useEffect(() => {
-    const onUp = (): void => endDrag(true)
-    const onCancel = (): void => endDrag(false)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('mouseup', onUp)
-    return () => {
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('mouseup', onUp)
-    }
-  }, [])
-
-  return (
-    <div
-      className={`ball-root ${hover ? 'hover' : ''}`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onPointerDown={onPointerDown}
-      onPointerUp={(event) => finishDrag(event, true)}
-      onPointerCancel={(event) => finishDrag(event, false)}
-      aria-label={`DDLORB 悬浮球，${summary.remaining} 件待办，进度 ${summary.pct}%，单击打开`}
-    >
-      <div
-        className="orb"
-        data-pct={summary.pct}
-        data-remaining={summary.remaining}
-      >
-        {orbRing && (
-          <span
-            className="orb-ring"
-            style={{ '--p': summary.pct } as CSSProperties}
-          />
-        )}
-        <span className="orb-core">
-          <img
-            className="orb-art"
-            src={orbUrl ?? defaultOrb}
-            alt=""
-            draggable={false}
-            style={{
-              transform: `translate(${orbCrop.x}%, ${orbCrop.y}%) scale(${orbCrop.zoom})`
-            }}
-          />
-        </span>
-      </div>
-    </div>
-  )
 }
 
 function DragHandle({

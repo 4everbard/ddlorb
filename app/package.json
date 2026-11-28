@@ -12,10 +12,11 @@
     "start": "node scripts/start-electron.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm test:store && pnpm test:l3 && pnpm test:update",
+    "test": "pnpm test:store && pnpm test:l3 && pnpm test:update && pnpm test:tasks",
     "test:store": "tsc -p tsconfig.store-test.json && node scripts/test-data-store.mjs",
     "test:l3": "tsc -p tsconfig.store-test.json && node scripts/test-l3.mjs",
     "test:update": "tsc -p tsconfig.store-test.json && node scripts/test-update-check.mjs",
+    "test:tasks": "tsc -p tsconfig.store-test.json && node scripts/test-tasks.mjs",
     "dist": "electron-vite build && electron-builder --win zip"
   },
   "dependencies": {

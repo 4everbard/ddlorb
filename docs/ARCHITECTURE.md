@@ -124,16 +124,19 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 
 ```
 app/src/
-├─ main/        index.ts（窗口与 IPC）、data-store.ts、settings-store.ts、
-│               tray-state.ts、login-item.ts、update-*.ts
+├─ main/        index.ts（窗口与 IPC）、json-file.ts（原子写 / 备份 / 隔离）、
+│               data-store.ts、settings-store.ts、tray-state.ts、
+│               login-item.ts、update-*.ts
 ├─ preload/     index.ts（白名单 IPC）
 ├─ renderer/src/
-│   ├─ App.tsx            窗口分支 + 全局状态 + 面板骨架
+│   ├─ App.tsx            窗口分支 + 面板状态与视图
+│   ├─ BallView.tsx       悬浮球窗口（只读数据）
+│   ├─ RepeatField.tsx    周期选择器
 │   ├─ useTasks.ts        BoardData 的读取与提交
 │   ├─ NotesView / CalendarView / Calendar / SettingsView / TabBar
 │   ├─ theme.ts           颜色派生
 │   └─ styles.css         全部样式（token 在顶部）
-└─ shared/      tasks.ts（模型 + 纯函数）、settings.ts
+└─ shared/      tasks.ts（模型 + 纯函数）、settings.ts、panel-fit.ts
 ```
 
 ## 跑起来 / 打包

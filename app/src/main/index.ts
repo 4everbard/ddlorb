@@ -19,8 +19,7 @@ import {
   readdirSync,
   renameSync,
   statSync,
-  unlinkSync,
-  writeFileSync
+  unlinkSync
 } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -1311,37 +1310,6 @@ function createTray(): void {
   }
 }
 
-async function captureScreenshots(): Promise<void> {
-  debug('capture: start')
-  try {
-    if (!ballWindow || !panelWindow) {
-      debug('capture: windows missing')
-      isQuitting = true
-      app.quit()
-      return
-    }
-    const dir = join(app.getPath('userData'), 'capture')
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-
-    openPanel()
-    debug('capture: panel opened, waiting')
-    await new Promise((resolve) => setTimeout(resolve, 1600))
-
-    debug(`capture: panel visible=${panelWindow.isVisible()}`)
-    const panelImage = await panelWindow.webContents.capturePage()
-    writeFileSync(join(dir, 'panel.png'), panelImage.toPNG())
-    debug(`capture: panel png ${panelImage.getSize().width}x${panelImage.getSize().height}`)
-
-    const ballImage = await ballWindow.webContents.capturePage()
-    writeFileSync(join(dir, 'ball.png'), ballImage.toPNG())
-    debug(`capture: ball png ${ballImage.getSize().width}x${ballImage.getSize().height}`)
-  } catch (error) {
-    debug(`capture: failed ${String(error)}`)
-  } finally {
-    isQuitting = true
-    app.quit()
-  }
-}
 
 app.whenReady().then(() => {
   if (!hasLock) {
@@ -1456,9 +1424,6 @@ app.whenReady().then(() => {
     openPanel()
   })
 
-  if (process.argv.includes('--screenshot')) {
-    void captureScreenshots()
-  }
 })
 
 app.on('window-all-closed', () => {
