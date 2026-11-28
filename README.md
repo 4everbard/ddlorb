@@ -90,11 +90,14 @@ ddlorb/
 └─ LICENSE
 ```
 
+改代码需要先装 [Node.js](https://nodejs.org) 和 [pnpm](https://pnpm.io)，下面的命令都在 `app/` 目录里执行：
+
 ```powershell
 cd app
-pnpm test        # 存储 / 开机自启 / 更新检查
-pnpm typecheck
-pnpm build
+pnpm install     # 第一次：装依赖
+pnpm test        # 单元测试：数据存储 / 开机自启 / 更新检查
+pnpm typecheck   # TypeScript 类型检查，只检查不改文件
+pnpm build       # 编译到 out/（生成便携 zip 用 pnpm dist）
 ```
 
 技术栈：Electron + React + TypeScript，主进程持有全部数据，渲染层通过 preload 白名单 IPC 访问。  
