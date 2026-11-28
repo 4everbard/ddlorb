@@ -8,9 +8,9 @@ v0.2.1
 
 深色、常驻、不打扰。
 
-![任务栏](screenshots/v02-tasks.png)
+![任务栏](screenshots/tasks.png)
 
-![悬浮球（默认外观）](screenshots/v02-ball.png)
+![悬浮球（默认外观）](screenshots/ball.png)
 
 ---
 

@@ -9,8 +9,8 @@
 //
 // The demo orb uses resources/icon.png through the MIKUBOARD_ORB_TEST_FILE
 // hook, so no native file dialog is involved. Writes:
-//   ../screenshots/v02-tasks.png
-//   ../screenshots/v02-ball.png
+//   ../screenshots/tasks.png
+//   ../screenshots/ball.png
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -211,7 +211,7 @@ async function main() {
 
   await panel.evaluate(clickTab('任务'))
   await waitFor(panel, 'document.querySelectorAll(".task").length === 5')
-  await shot(panel, 'v02-tasks.png', panelViewport, 0)
+  await shot(panel, 'tasks.png', panelViewport, 0)
 
   // The demo orb on the ball. The theme stays at its default so the progress
   // ring keeps the shipped colour instead of fighting the orb artwork.
@@ -221,7 +221,7 @@ async function main() {
     'document.querySelector(".orb-art").src.startsWith("data:image/png")'
   )
   await sleep(500)
-  await shot(ball, 'v02-ball.png', {
+  await shot(ball, 'ball.png', {
     width: 112,
     height: 112,
     panel: false
