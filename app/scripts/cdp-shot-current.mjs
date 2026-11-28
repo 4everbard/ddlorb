@@ -144,7 +144,7 @@ async function shot(page, name, viewport, scroll = 0) {
   await page.send('Emulation.setDeviceMetricsOverride', {
     width: viewport.width,
     height: viewport.height,
-    deviceScaleFactor: 2,
+    deviceScaleFactor: 1,
     mobile: false
   })
   await page.send('Emulation.setDefaultBackgroundColorOverride', {
