@@ -61,8 +61,8 @@ node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.p
 
 `<userData>` 为应用数据目录：
 
-- dev：`%APPDATA%\MIKUBOARD-dev`；当前 DSH 沙箱不能写 `%APPDATA%` 时，`pnpm start` 回退到 `app\.tmp\dev-userdata`。
-- 打包版：`%APPDATA%\DDLORB`（旧版 `%APPDATA%\MIKUBOARD` 不会自动迁移；复制命令见根 README）。
+- dev：`%APPDATA%\DDLORB-dev`（与打包版的 profile 互不影响）；当前沙箱不能写 `%APPDATA%` 时，`pnpm start` 回退到 `app\.tmp\dev-userdata`。
+- 打包版：`%APPDATA%\DDLORB`。
 - 任务 / 笔记 / 标注 / 归档：`<userData>\data\tasks.json`，信封 `{ tasks, archived, notes, annotations }`。保存先写 `.tmp` 再 rename，旧文件留 `.bak`。**首启写空 board，不写演示数据**。读文件时按段容错：某一段（例如 `tasks` 不是数组）坏了只回退那一段，笔记 / 标注 / 归档照常读出，面板顶部显示提示；只有整个文件不是合法 JSON 时才改名为 `.corrupt-<timestamp>` 整份隔离，并在提示里给完整路径。旧字段（已移除的功能）读时丢弃，不做迁移。
 - 设置：`<userData>\settings.json`，字段 `accentColor / foregroundColor / orbImage / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId`（旧文件里的 `fontScale` 读时忽略）；同样原子写 + `.bak` + 坏文件隔离。`ball*` 是悬浮球最后一次拖放的位置，启动时按当前显示器校正。
 - 自定义球心：`<userData>\orb.<ext>`（单文件；重新选择会先删旧文件）。

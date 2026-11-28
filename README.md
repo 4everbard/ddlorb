@@ -86,15 +86,8 @@ pnpm start
 | 设置                | `%APPDATA%\DDLORB\settings.json`   |
 | 自定义球心             | `%APPDATA%\DDLORB\orb.<ext>`       |
 
-写入采用「临时文件 + 改名」，并保留一份 `.bak`；文件损坏会被隔离并回退到默认数据，  
+写入采用「临时文件 + 改名」，并保留一份 `.bak`；文件损坏会被隔离并回退到默认数据，
 不会静默丢数据。
-
-> **从旧版（MIKUBOARD）升级**：应用名改动后数据目录变成 `%APPDATA%\DDLORB`，  
-> 旧数据仍在 `%APPDATA%\MIKUBOARD`——**不是丢了**。退出应用后复制一次即可：
->
-> ```powershell
-> robocopy "$env:APPDATA\MIKUBOARD" "$env:APPDATA\DDLORB" /E
-> ```
 
 ---
 

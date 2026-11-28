@@ -49,7 +49,7 @@ function isWritableDirectory(path) {
 
 const preferredUserData =
   process.env.MIKUBOARD_USER_DATA ||
-  join(process.env.APPDATA || root, 'MIKUBOARD-dev')
+  join(process.env.APPDATA || root, 'DDLORB-dev')
 // Running from the DSH workspace-write sandbox cannot write %APPDATA%. Fall
 // back to a workspace path so settings / tasks still persist locally.
 const userData =
