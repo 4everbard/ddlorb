@@ -1113,7 +1113,7 @@ function Panel() {
           </div>
           <div className="head-copy">
             <div className="wordmark">{settings.headerTitle}</div>
-            <div className="head-sub">v0.2.0</div>
+            <div className="head-sub">v0.2.1</div>
           </div>
           <div
             className="head-date"

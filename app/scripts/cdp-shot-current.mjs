@@ -223,7 +223,7 @@ async function main() {
 
   await panel.evaluate(clickTab('设置'))
   await waitFor(panel, '!!document.querySelector(".settings-view")')
-  await shot(panel, 'v02-settings.png', panelViewport, 120)
+  await shot(panel, 'v02-settings.png', panelViewport, 0)
 
   // Orange theme + the demo orb, captured on the ball window only.
   await panel.evaluate(

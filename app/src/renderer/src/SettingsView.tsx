@@ -146,6 +146,22 @@ export function SettingsView({
 
       <section className="set-card">
         <div className="set-card-head">
+          <span className="set-card-title">实时预览</span>
+        </div>
+        <div className="set-preview">
+          <div className="set-preview-row">
+            <span className="set-preview-check" />
+            <span className="set-preview-title">DDLORB</span>
+            <span className="set-preview-pct">60%</span>
+          </div>
+          <div className="set-preview-bar">
+            <span style={{ width: '60%' }} />
+          </div>
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-card-head">
           <span className="set-card-title">主题色 / 字体色</span>
           <span className="set-card-value">
             {isDefault ? '默认' : '自定义'}
@@ -197,22 +213,6 @@ export function SettingsView({
 
       <section className="set-card">
         <div className="set-card-head">
-          <span className="set-card-title">实时预览</span>
-        </div>
-        <div className="set-preview">
-          <div className="set-preview-row">
-            <span className="set-preview-check" />
-            <span className="set-preview-title">DDLORB</span>
-            <span className="set-preview-pct">60%</span>
-          </div>
-          <div className="set-preview-bar">
-            <span style={{ width: '60%' }} />
-          </div>
-        </div>
-      </section>
-
-      <section className="set-card">
-        <div className="set-card-head">
           <span className="set-card-title">顶部标识</span>
           <span className="set-card-value">
             {settings.headerBadge === '01' &&
@@ -223,7 +223,7 @@ export function SettingsView({
         </div>
         <div className="set-identity">
           <label>
-            <span>圆形标记</span>
+            <span>圆形标识</span>
             <input
               value={badge}
               maxLength={2}
@@ -232,7 +232,7 @@ export function SettingsView({
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur()
               }}
-              aria-label="顶部圆形标记文字"
+              aria-label="顶部圆形标识文字"
             />
           </label>
           <label className="set-identity-wide">

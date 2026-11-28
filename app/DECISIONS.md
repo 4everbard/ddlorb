@@ -76,4 +76,8 @@
   - **首启不写演示数据**：`createSeedBoard()` 改为空 board，删除 4 条演示任务（含旧产品名「发布 mikuboard v0.1」）。截图脚本改为在自己的临时 profile 里 `tasks.save` 注入演示数据；新增 `cdp-shot-v021.mjs` 先断言首启 0 条任务再截图。
   - **悬浮球位置持久化**：`Settings` 增加 `ballX / ballY / ballDisplayId`；drag-end 落盘，启动和 `display-removed / added / metrics-changed` 时按 `getAllDisplays()` 夹回可见工作区并回写。真机 CDP + OS 光标拖拽验证重启保持。
   - **日期头跨午夜**：`useMemo(formatDate, [localDateKey(now)])`，30 秒定时器跨日后标题日期跟着变；CDP 假时钟 +24h 验证。
-  - 版本号仍是 `0.2.0`（本批不动 version / 不打包）；截图 header 也仍是 v0.2.0，发 0.2.1 前再统一 bump。
+- 2026-11-28：**v0.2.1 收尾与打包**。
+  - **设置页顺序**：「实时预览」移到「主题色 / 字体色」上方，调色时先看到预览；`cdp-shot-current.mjs` 的设置页截图改为滚到顶部。
+  - **术语统一**：日历里“给某一天写一条内容”的功能一律叫**标注**（卡片标题、按钮、aria、提示都已是 `标注`）；**标记**只指日期左上角的点 / 形状。设置页的「圆形标记」改成「圆形标识」，避免和日历标记混淆；README 同步。
+  - **版本 0.2.1**：`package.json` / header 从 0.2.0 bump 到 0.2.1，重新生成全部截图。
+  - **打包**：`pnpm dist` 生成 `release/DDLORB-0.2.1-win.zip`（2026-11-28 20:13，155,405,719 bytes，SHA256 `CE76C15D…D7D749`），80 项，含 `DDLORB.exe` / `resources/app.asar`，无 `tasks.json` / `settings.json` / `data/`。打包版冒烟 `packaged=true` / `trayCreated=true` / header `v0.2.1` / 首启空 board；zip 不进 git。

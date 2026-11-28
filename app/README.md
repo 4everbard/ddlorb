@@ -4,14 +4,14 @@ Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任�
 
 ![任务页](design/v02-tasks.png)
 
-> 截图摄于 2026-11-27，v0.2.0 实际界面，示意数据；保留透明窗口边缘（与真实显示一致）。
+> 截图摄于 2026-11-28，v0.2.1 实际界面，示意数据；保留透明窗口边缘（与真实显示一致）。
 > 重新生成：`node scripts/cdp-shot-current.mjs`（见「截图」）。
 
 ![悬浮球](design/v02-ball-theme.png)
 
 ## 状态
 
-- **版本 0.2.0，已打包为便携 zip（2026-11-28）**；上一版 0.1.0（2026-10-18 的便携 zip）。
+- **版本 0.2.1，已打包为便携 zip（2026-11-28）**：`release/DDLORB-0.2.1-win.zip`（约 148 MB）；上一版 0.2.0（2026-11-28 的便携 zip），更早 0.1.0（2026-10-18）。
 - v0.2 的规格、切片与进度见 [`../docs/V0.2-PLAN.md`](../docs/V0.2-PLAN.md)。
 
 ## 四栏
@@ -20,8 +20,8 @@ Windows 桌面待办球。默认深色青绿，保留 KO 印章；四栏「任�
 |---|---|
 | **任务** | 新建（标题 / 截止日期 / 可选时间 / 每天 / 每周几循环）；点标题展开详情；进度条手动拖；完成盖 KO；次日自动归档；拖拽排序；多选后关联到笔记或批量删除；铅笔改标题（Enter / 失焦保存，Esc 取消） |
 | **笔记** | 新建 / 编辑纯文本；可关联 0..n 个任务（卡片内联编辑，关联任务用 + 号选择）；创建与修改时间；按任务筛选；跳转到关联任务 |
-| **日历** | 单页滚动：月视图（左上角四类形状标记：● 标注 / ■ 已完成 / □ 未完成 / ▬ 笔记）→ 选中日期的四张折叠卡「标记 / 已完成·归档任务 / 未完成任务 / 笔记」；标记可增改删；任务与笔记只读，可跳转或删除 |
-| **设置** | 主题色与字体色；顶部圆形标记与标题；悬浮球图标上传（拖动裁剪 + 1–3 倍缩放）；进度环开关；开机自启与桌面快捷方式 |
+| **日历** | 单页滚动：月视图（左上角四类形状标记：● 标注 / ■ 已完成 / □ 未完成 / ▬ 笔记）→ 选中日期的四张折叠卡「标注 / 已完成·归档任务 / 未完成任务 / 笔记」；标注可增改删；任务与笔记只读，可跳转或删除 |
+| **设置** | 实时预览；主题色与字体色；顶部圆形标识与标题；悬浮球图标上传（拖动裁剪 + 1–3 倍缩放）；进度环开关；开机自启与桌面快捷方式 |
 
 **悬浮球**：透明窗口，显示进度环；拖动 / 贴边 / 圆外点击穿透；单击开关面板。球窗口与面板读取同一份设置和同一张球心图，改色 / 换图立即同步。拖动结束把位置（`ballX` / `ballY` + 显示器 id）写进设置，重启回到原处；启动和显示器增减时按 `getAllDisplays()` 夹回可见区域。
 
@@ -64,7 +64,7 @@ node scripts/cdp-shot-v021.mjs        # 重新生成 design/v021-*.png（空状�
 
 - dev：`%APPDATA%\MIKUBOARD-dev`；当前 DSH 沙箱不能写 `%APPDATA%` 时，`pnpm start` 回退到 `app\.tmp\dev-userdata`。
 - 打包版：`%APPDATA%\DDLORB`（旧版 `%APPDATA%\MIKUBOARD` 不会自动迁移；复制命令见根 README）。
-- 任务 / 笔记 / 标记 / 归档：`<userData>\data\tasks.json`，信封 `{ tasks, archived, notes, annotations }`。保存先写 `.tmp` 再 rename，旧文件留 `.bak`。**首启写空 board，不写演示数据**。读文件时按段容错：某一段（例如 `tasks` 不是数组）坏了只回退那一段，笔记 / 标注 / 归档照常读出，面板顶部显示提示；只有整个文件不是合法 JSON 时才改名为 `.corrupt-<timestamp>` 整份隔离，并在提示里给完整路径。旧字段（已移除的功能）读时丢弃，不做迁移。
+- 任务 / 笔记 / 标注 / 归档：`<userData>\data\tasks.json`，信封 `{ tasks, archived, notes, annotations }`。保存先写 `.tmp` 再 rename，旧文件留 `.bak`。**首启写空 board，不写演示数据**。读文件时按段容错：某一段（例如 `tasks` 不是数组）坏了只回退那一段，笔记 / 标注 / 归档照常读出，面板顶部显示提示；只有整个文件不是合法 JSON 时才改名为 `.corrupt-<timestamp>` 整份隔离，并在提示里给完整路径。旧字段（已移除的功能）读时丢弃，不做迁移。
 - 设置：`<userData>\settings.json`，字段 `accentColor / foregroundColor / orbImage / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId`（旧文件里的 `fontScale` 读时忽略）；同样原子写 + `.bak` + 坏文件隔离。`ball*` 是悬浮球最后一次拖放的位置，启动时按当前显示器校正。
 - 自定义球心：`<userData>\orb.<ext>`（单文件；重新选择会先删旧文件）。
 
@@ -73,7 +73,7 @@ node scripts/cdp-shot-v021.mjs        # 重新生成 design/v021-*.png（空状�
 ## 已知限制
 
 - `pnpm dev` 在本机不可用，用 `pnpm build && pnpm start`。
-- 还没打包 v0.2.0 的 zip；`pnpm dist` 是打包命令，执行前先确认。
+- `pnpm dist` 生成 `release/DDLORB-<version>-win.zip`（zip 不进 git）；执行前确认版本号，发版后再更新 Gist 的下载链接。
 - 不做系统通知：截止前 / 今日摘要 / 完成都没有；逾期只做样式提示。
 - 循环只有「每天」和「每周几」，没有每月 / 工作日。
 - 只选日期时内部存当天 23:59；显式选 23:59 也按「只选日期」显示。
@@ -116,7 +116,7 @@ app/
   src/main/        Electron 主进程、托盘、窗口、任务 / 设置持久化、球心文件与 IPC、自启动、更新检查
   src/preload/     contextBridge 白名单（tasks / settings / orb / app）
   src/renderer/    React 面板、悬浮球、四个栏、主题派生
-  src/shared/      任务 / 笔记 / 标记模型、设置类型、更新类型
+  src/shared/      任务 / 笔记 / 标注模型、设置类型、更新类型
   resources/       应用图标
   scripts/         CDP 冒烟 / 截图 / 测试 / 启动脚本
   design/          截图
