@@ -22,6 +22,3 @@ userData/
 # Development journal / plans (internal notes, never published)
 .devlog/
 *.zip
-
-# Screenshots that may contain personal tasks
-app/
