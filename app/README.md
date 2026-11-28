@@ -52,7 +52,6 @@ pnpm build
 
 ```powershell
 node scripts/cdp-shot-current.mjs     # 重新生成 ../docs/screenshots/v02-*.png
-node scripts/cdp-shot-v021.mjs        # 重新生成 ../docs/screenshots/v021-*.png（空状态 / 快捷方式结果）
 ```
 
 > 开发过程中的其它一次性 CDP 验证脚本没有随开源版发布——它们绑定当时的界面结构，
@@ -85,17 +84,17 @@ node scripts/cdp-shot-v021.mjs        # 重新生成 ../docs/screenshots/v021-*.
 
 ## 截图
 
-当前（2026-11-28，v0.2.1 修复批 A）：
+当前（2026-11-28，v0.2.1）：
 
 | 文件 | 内容 |
 |---|---|
-| `../docs/screenshots/v021-empty-state.png` | 首启空状态（磁盘上是空 board，没有演示任务） |
-| `../docs/screenshots/v021-shortcut-dialog.png` | 创建桌面快捷方式后的结果提示（截图脚本使用临时 profile 和临时桌面目录） |
 | `../docs/screenshots/v02-tasks.png` | 任务页 |
 | `../docs/screenshots/v02-notes.png` | 笔记页 |
 | `../docs/screenshots/v02-calendar.png` | 日历页 |
 | `../docs/screenshots/v02-settings.png` | 设置页 |
 | `../docs/screenshots/v02-ball-theme.png` | 橙色主题 + 自定义球心 |
+
+五张图都由 `cdp-shot-current.mjs` 生成（临时 profile + 演示数据，不碰真实数据）。
 
 历史截图（不要当现状）：`panel.png`、`panel-current.png`、`ball.png` 是 **v0.1**；`settings.png`、`font-*.png`、`calendar-*.png`、`notes-*.png`、`tasks-no-groups.png`、`theme-*.png`、`orb-*.png` 等是 **v0.2 过程截图**。
 
@@ -103,11 +102,9 @@ node scripts/cdp-shot-v021.mjs        # 重新生成 ../docs/screenshots/v021-*.
 cd app
 pnpm build
 node scripts/cdp-shot-current.mjs
-node scripts/cdp-shot-v021.mjs
 ```
 
 `cdp-shot-current.mjs` 使用临时 `userData`（`app/.tmp/shot-v02`），在启动后通过 `tasks.save` 把示意数据注入**自己的临时 profile**，不会碰真实任务，也不依赖 `seed`；四页用默认主题，球图用橙色主题 + `resources/icon.png` 演示自定义球心。
-`cdp-shot-v021.mjs` 使用 `app/.tmp/shot-v021`，先验证首启确实是空 board 再截空状态；快捷方式写到 `app/.tmp/shot-v021/desktop`（`MIKUBOARD_SHORTCUT_TEST_DIR` 测试钩子），不碰真实桌面。
 
 ## 目录
 

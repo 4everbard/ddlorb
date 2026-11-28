@@ -73,7 +73,7 @@
   - **快捷方式异步化**：`spawnSync(powershell, timeout 15000)` 会冻结主进程，改成 `promisify(execFile)` + 5 秒超时，IPC handler 变 async；保留 `shell.writeShortcutLink` 兜底。用 CDP 验证创建期间第二个 IPC 仍 0ms 返回、面板可关闭。
   - **数据按段容错**：`normalizeBoardSections()` 在 load 时逐段 try/catch，某段坏了只回退该段；只有整份 JSON 不可解析才改名为 `.corrupt-*`。`TaskStore.notice()` 把损坏段或隔离路径交给面板顶部 `role=alert` 提示，不再静默 seed。保存仍走严格 `normalizeBoard()`，坏 IPC 负载不会写盘。
   - **Escape 归渲染层**：删除 main 的 `before-input-event` 全局 hide；面板按「确认弹层 > 关联弹层 > 打开中的日期/时间/重复/关联菜单 > 文本框 > 关闭面板」处理。笔记 textarea 的 Esc 取消编辑且不落盘（blur 保存加 skip 标志）；日期/时间菜单补 window 级 Esc（portal 里也能关）。
-  - **首启不写演示数据**：`createSeedBoard()` 改为空 board，删除 4 条演示任务（含旧产品名「发布 mikuboard v0.1」）。截图脚本改为在自己的临时 profile 里 `tasks.save` 注入演示数据；新增 `cdp-shot-v021.mjs` 先断言首启 0 条任务再截图。
+  - **首启不写演示数据**：`createSeedBoard()` 改为空 board，删除 4 条演示任务（含旧产品名「发布 mikuboard v0.1」）。截图脚本改为在自己的临时 profile 里 `tasks.save` 注入演示数据；当时另写了一个 `cdp-shot-v021.mjs` 验证首启 0 条任务，**该脚本与它产出的两张图后来一并删除**（一次性验证，界面改了就失效）。
   - **悬浮球位置持久化**：`Settings` 增加 `ballX / ballY / ballDisplayId`；drag-end 落盘，启动和 `display-removed / added / metrics-changed` 时按 `getAllDisplays()` 夹回可见工作区并回写。真机 CDP + OS 光标拖拽验证重启保持。
   - **日期头跨午夜**：`useMemo(formatDate, [localDateKey(now)])`，30 秒定时器跨日后标题日期跟着变；CDP 假时钟 +24h 验证。
 - 2026-11-28：**v0.2.1 收尾与打包**。
