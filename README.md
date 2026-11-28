@@ -106,4 +106,4 @@ pnpm typecheck  # 类型检查，只检查不改文件
 
 [MIT](LICENSE)。
 
-这是一个大学生用 dsh 以 vibe coding 方式做出来的小工具。欢迎提 Issue，暂不接受 PR。
+这是一个大学生 vibe coding 的小工具。欢迎提 Issue，暂不接受 PR。
