@@ -72,9 +72,6 @@ export type DataNotice =
       message: string
     }
 
-export const STORAGE_KEY = 'mikuboard.tasks.v1'
-export const BOARD_STORAGE_KEY = 'mikuboard.board.v1'
-
 const pad = (value: number): string => String(value).padStart(2, '0')
 
 /** End of a local day, used by the "今天 / 明天" deadline presets. */
@@ -93,7 +90,7 @@ export function endOfDayIso(offsetDays = 0, now = new Date()): string {
  * first screen. Demo content for screenshots is injected by the screenshot
  * script into its own throwaway profile instead.
  */
-export function createSeedBoard(): BoardData {
+export function createEmptyBoard(): BoardData {
   return {
     tasks: [],
     archived: [],

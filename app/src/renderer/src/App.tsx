@@ -517,7 +517,7 @@ function Panel() {
         if (alive) setSettings(loaded)
       })
       .catch((reason) => {
-        console.error('[mikuboard] settings:get failed', reason)
+        console.error('[ddlorb] settings:get failed', reason)
       })
     return () => {
       alive = false
@@ -1008,7 +1008,7 @@ function Panel() {
     const api = window.mikuboard?.settings
     if (!api) return
     void api.save(patch).then(setSettings).catch((reason) => {
-      console.error('[mikuboard] settings:save failed', reason)
+      console.error('[ddlorb] settings:save failed', reason)
     })
   }
 
@@ -1032,7 +1032,7 @@ function Panel() {
         setOrbMessage('读取图片失败，换一张试试。')
       }
     } catch (reason) {
-      console.error('[mikuboard] orb:pick failed', reason)
+      console.error('[ddlorb] orb:pick failed', reason)
       setOrbMessage('读取图片失败，换一张试试。')
     } finally {
       setOrbBusy(false)
@@ -1047,7 +1047,7 @@ function Panel() {
       setSettings(await api.reset())
       setOrbMessage(null)
     } catch (reason) {
-      console.error('[mikuboard] orb:reset failed', reason)
+      console.error('[ddlorb] orb:reset failed', reason)
       setOrbMessage('恢复默认失败，请重试。')
     } finally {
       setOrbBusy(false)

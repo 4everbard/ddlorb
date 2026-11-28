@@ -63,7 +63,7 @@ export function useTasks(options: UseTasksOptions = {}): TasksHandle {
       })
       .catch((reason) => {
         if (!alive) return
-        console.error('[mikuboard] failed to load board', reason)
+        console.error('[ddlorb] failed to load board', reason)
         setError(String(reason))
         setReady(true)
       })
@@ -100,7 +100,7 @@ export function useTasks(options: UseTasksOptions = {}): TasksHandle {
           }
         })
         .catch((reason) => {
-          console.error('[mikuboard] failed to save board', reason)
+          console.error('[ddlorb] failed to save board', reason)
           setError(String(reason))
         })
     }, 180)

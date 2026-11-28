@@ -25,7 +25,7 @@ import {
 import { join } from 'node:path'
 
 import {
-  createSeedBoard,
+  createEmptyBoard,
   isDone,
   normalizeBoard,
   normalizeBoardSections,
@@ -107,7 +107,7 @@ export function createTaskStore(
 
   /** First launch / unreadable file: start empty, never with demo tasks. */
   const writeEmptyBoard = (): BoardData => {
-    const data = createSeedBoard()
+    const data = createEmptyBoard()
     try {
       writeAtomic(data)
     } catch {
