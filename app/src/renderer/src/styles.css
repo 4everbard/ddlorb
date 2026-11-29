@@ -3264,9 +3264,14 @@ button.note-link-chip:hover {
   box-shadow: var(--shadow-card);
 }
 
-.add .repeat-menu {
+/* The menu is portalled to <body> and positioned with fixed coordinates, so the
+   scrolling task list can no longer clip it. */
+.repeat-menu.is-portal {
+  position: fixed;
+  bottom: auto;
   left: auto;
-  right: 0;
+  right: auto;
+  z-index: 80;
 }
 
 .repeat-option {
