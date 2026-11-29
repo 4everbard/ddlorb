@@ -776,8 +776,13 @@ input {
   display: block;
   height: 100%;
   border-radius: 999px;
-  /* The picked colour, untouched: a gradient towards white read as "dirty". */
-  background: var(--accent-raw);
+  /* Gradient inside the picked colour: both stops are lifted towards white, so
+     the bar stays bright instead of drifting to a muddy mid tone. */
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-raw) 88%, #ffffff),
+    color-mix(in srgb, var(--accent-raw) 52%, #ffffff)
+  );
   box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.3);
   transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -2312,7 +2317,11 @@ body.sorting * {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--accent-raw);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-raw) 88%, #ffffff),
+    color-mix(in srgb, var(--accent-raw) 52%, #ffffff)
+  );
 }
 
 .set-identity {
@@ -3515,6 +3524,10 @@ button.note-link-chip:hover {
    let the tick plus the KO stamp carry the "done" signal. */
 :root[data-skin='mist'] .task.done .bar .fill,
 :root[data-skin='paper'] .task.done .bar .fill {
-  background: var(--accent-raw);
-  opacity: 0.9;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-raw) 88%, #ffffff),
+    color-mix(in srgb, var(--accent-raw) 52%, #ffffff)
+  );
+  opacity: 0.92;
 }
