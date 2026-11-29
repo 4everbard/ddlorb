@@ -796,7 +796,7 @@ input {
   background: repeating-linear-gradient(
     to right,
     transparent 0 calc(10% - 1px),
-    rgba(255, 255, 255, 0.45) calc(10% - 1px) 10%
+    rgba(var(--bg-rgb), 0.55) calc(10% - 1px) 10%
   );
 }
 
@@ -3552,4 +3552,14 @@ button.note-link-chip:hover {
 :root[data-skin='mist'] .sheet-scan,
 :root[data-skin='paper'] .sheet-scan {
   display: none;
+}
+/* Ticks: dark skins cut the bar with the sheet colour (gaps), light skins need
+   white lines instead, otherwise the gaps read as dark notches. */
+:root[data-skin='mist'] .bar .ticks,
+:root[data-skin='paper'] .bar .ticks {
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(10% - 1px),
+    rgba(255, 255, 255, 0.5) calc(10% - 1px) 10%
+  );
 }
