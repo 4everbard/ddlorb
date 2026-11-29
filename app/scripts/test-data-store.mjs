@@ -537,6 +537,10 @@ try {
   assert.equal(defaults.ballX, null)
   assert.equal(defaults.ballY, null)
   assert.equal(defaults.ballDisplayId, null)
+  // The skin is a closed set; anything else falls back to the dark default.
+  assert.equal(defaults.skin, 'night')
+  assert.equal(settings.save({ skin: 'mist' }).skin, 'mist')
+  assert.equal(settings.save({ skin: 'neon' }).skin, 'night')
 
   const savedColors = settings.save({
     accentColor: '#39C5BB',
@@ -559,7 +563,8 @@ try {
     'orbRing',
     'orbX',
     'orbY',
-    'orbZoom'
+    'orbZoom',
+    'skin'
   ])
   assert.ok(!list().some((name) => name === 'settings.json.tmp'))
 

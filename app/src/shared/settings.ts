@@ -5,7 +5,11 @@
  * settings.json is simply ignored (no migration), and only these fields remain.
  */
 
+export type Skin = 'night' | 'mist' | 'paper'
+
 export type Settings = {
+  /** Look of the whole app: dark (default), frosted light, or flat light paper. */
+  skin: Skin
   accentColor: string | null
   foregroundColor: string | null
   orbImage: string | null
@@ -42,6 +46,7 @@ export type OrbPickResult =
     }
 
 export const DEFAULT_SETTINGS: Settings = {
+  skin: 'night',
   accentColor: null,
   foregroundColor: null,
   orbImage: null,
@@ -89,6 +94,12 @@ function cleanLabel(value: unknown, max: number, fallback: string): string {
   return trimmed ? trimmed.slice(0, max) : fallback
 }
 
+const SKINS: readonly Skin[] = ['night', 'mist', 'paper']
+
+function cleanSkin(value: unknown): Skin {
+  return SKINS.includes(value as Skin) ? (value as Skin) : 'night'
+}
+
 function cleanColor(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
@@ -105,6 +116,7 @@ export function normalizeSettings(input: unknown): Settings {
   const orbZoom = clampNumber(input.orbZoom, 1, 3, 1)
   const maxOffset = (orbZoom - 1) * 50
   return {
+    skin: cleanSkin(input.skin),
     accentColor: cleanColor(input.accentColor),
     foregroundColor: cleanColor(input.foregroundColor),
     orbImage,

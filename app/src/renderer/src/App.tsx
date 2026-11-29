@@ -278,8 +278,8 @@ function Panel() {
 
   // Theme colours are derived in one place; null means "keep the defaults".
   useEffect(() => {
-    applyTheme(settings.accentColor, settings.foregroundColor)
-  }, [settings.accentColor, settings.foregroundColor])
+    applyTheme(settings.accentColor, settings.foregroundColor, settings.skin)
+  }, [settings.accentColor, settings.foregroundColor, settings.skin])
 
   // The preview follows the same data URL the ball window renders.
   useEffect(() => {

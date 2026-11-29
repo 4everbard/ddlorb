@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { Settings } from '../../shared/settings'
+import type { Settings, Skin } from '../../shared/settings'
 import defaultOrb from './assets/ddlorb-logo.png'
 
 const DEFAULT_ACCENT = '#39c5bb'
 const DEFAULT_TEXT = '#e8f7f5'
+
+const SKIN_OPTIONS: Array<{ id: Skin; name: string }> = [
+  { id: 'night', name: '极夜' },
+  { id: 'mist', name: '晨雾' },
+  { id: 'paper', name: '纸' }
+]
+
+const SKIN_LABELS: Record<Skin, { name: string }> = {
+  night: { name: '极夜' },
+  mist: { name: '晨雾' },
+  paper: { name: '纸' }
+}
 
 type SettingsViewProps = {
   settings: Settings
@@ -157,6 +169,30 @@ export function SettingsView({
           <div className="set-preview-bar">
             <span style={{ width: '60%' }} />
           </div>
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-card-head">
+          <span className="set-card-title">外观</span>
+          <span className="set-card-value">
+            {SKIN_LABELS[settings.skin].name}
+          </span>
+        </div>
+        <div className="set-skins" role="radiogroup" aria-label="外观">
+          {SKIN_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={settings.skin === option.id}
+              className={`set-skin ${settings.skin === option.id ? 'on' : ''}`}
+              onClick={() => onChange({ skin: option.id })}
+            >
+              <span className={`set-skin-swatch sw-${option.id}`} />
+              <span className="set-skin-name">{option.name}</span>
+            </button>
+          ))}
         </div>
       </section>
 

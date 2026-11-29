@@ -6,7 +6,14 @@
  * The formulas are fixed by the plan; do not tune them here.
  */
 
+import type { Skin } from '../../shared/settings'
+
 export type ThemeVars = Record<string, string>
+
+/** Which skins paint on a light background (see styles.css `[data-skin]`). */
+export function isLightSkin(skin: Skin): boolean {
+  return skin === 'mist' || skin === 'paper'
+}
 
 export const THEME_VAR_KEYS = [
   '--accent',
@@ -97,16 +104,34 @@ function hslToHex(h: number, s: number, l: number): string {
 
 export function deriveThemeVars(
   accentColor: string | null,
-  foregroundColor: string | null
+  foregroundColor: string | null,
+  skin: Skin = 'night'
 ): ThemeVars {
   const vars: ThemeVars = {}
+  const light = isLightSkin(skin)
 
   const accent = normalizeHex(accentColor)
   if (accent) {
     const rgb = hexToRgb(accent)
     const { h, s, l } = rgbToHsl(rgb)
-    vars['--accent'] = accent
     vars['--accent-rgb'] = rgbTriplet(rgb)
+
+    if (light) {
+      // On white, the picked colour is usually too bright to read. Keep the hue
+      // and saturation, pull the lightness down for text, borders and fills.
+      const ink = hslToHex(h, Math.min(100, Math.max(35, s)), Math.min(46, Math.max(22, l * 0.5)))
+      vars['--accent'] = ink
+      vars['--accent-bright'] = hslToHex(h, Math.min(100, s), Math.min(60, l * 0.75 + 10))
+      vars['--accent-dim'] = hslToHex(h, Math.max(18, s - 12), Math.max(16, l * 0.35))
+      vars['--bg'] = hslToHex(h, Math.round(Math.max(4, s) * 0.12), skin === 'paper' ? 97 : 95)
+      vars['--bg-rgb'] = rgbTriplet(hexToRgb(vars['--bg']))
+      vars['--surface'] = hslToHex(h, Math.round(Math.max(4, s) * 0.08), 99)
+      vars['--surface-2'] = hslToHex(h, Math.round(Math.max(4, s) * 0.1), 96)
+      vars['--surface-3'] = hslToHex(h, Math.round(Math.max(4, s) * 0.12), 92)
+      return finishText(vars, foregroundColor, light)
+    }
+
+    vars['--accent'] = accent
     vars['--accent-bright'] = hslToHex(
       h,
       Math.min(100, s + 6),
@@ -127,15 +152,38 @@ export function deriveThemeVars(
     vars['--surface-3'] = hslToHex(toneHue, Math.round(toneSat * 0.24), 17)
   }
 
+  return finishText(vars, foregroundColor, light)
+}
+
+/**
+ * Text colours. On a light background the picked colour has to be dark enough
+ * to read, so anything brighter than ~55% lightness is pulled down instead of
+ * being used as-is (the user still picks the hue).
+ */
+function finishText(
+  vars: ThemeVars,
+  foregroundColor: string | null,
+  light: boolean
+): ThemeVars {
   const text = normalizeHex(foregroundColor)
-  if (text) {
-    const rgb = hexToRgb(text)
-    vars['--text'] = text
-    vars['--text-rgb'] = rgbTriplet(rgb)
-    vars['--text-dim'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.72)`
-    vars['--muted'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.48)`
+  if (!text) return vars
+
+  const rgb = hexToRgb(text)
+  const { h, s, l } = rgbToHsl(rgb)
+
+  if (light) {
+    const ink = hslToHex(h, Math.min(60, s), Math.min(28, Math.max(10, l)))
+    vars['--text'] = ink
+    vars['--text-rgb'] = rgbTriplet(hexToRgb(ink))
+    vars['--text-dim'] = hslToHex(h, Math.min(45, s), Math.min(45, Math.max(30, l + 14)))
+    vars['--muted'] = hslToHex(h, Math.min(35, s), Math.min(58, Math.max(46, l + 26)))
+    return vars
   }
 
+  vars['--text'] = text
+  vars['--text-rgb'] = rgbTriplet(rgb)
+  vars['--text-dim'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.72)`
+  vars['--muted'] = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.48)`
   return vars
 }
 
@@ -145,10 +193,13 @@ export function deriveThemeVars(
  */
 export function applyTheme(
   accentColor: string | null,
-  foregroundColor: string | null
+  foregroundColor: string | null,
+  skin: Skin = 'night'
 ): void {
-  const vars = deriveThemeVars(accentColor, foregroundColor)
-  const style = document.documentElement.style
+  const root = document.documentElement
+  root.dataset.skin = skin
+  const vars = deriveThemeVars(accentColor, foregroundColor, skin)
+  const style = root.style
   for (const key of THEME_VAR_KEYS) {
     if (!(key in vars)) style.removeProperty(key)
   }

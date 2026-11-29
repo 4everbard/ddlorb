@@ -46,7 +46,7 @@ export function Ball() {
       ?.get()
       .then((loaded) => {
         if (!alive) return
-        applyTheme(loaded.accentColor, loaded.foregroundColor)
+        applyTheme(loaded.accentColor, loaded.foregroundColor, loaded.skin)
         setOrbCrop({
           zoom: loaded.orbZoom,
           x: loaded.orbX,
@@ -59,7 +59,7 @@ export function Ball() {
         // Defaults already apply.
       })
     const unsubscribe = settingsApi?.onChanged?.((next) => {
-      applyTheme(next.accentColor, next.foregroundColor)
+      applyTheme(next.accentColor, next.foregroundColor, next.skin)
       setOrbCrop({ zoom: next.orbZoom, x: next.orbX, y: next.orbY })
       setOrbRing(next.orbRing)
       refreshOrb()
