@@ -621,8 +621,8 @@ input {
 }
 
 .check.checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.24);
 }
 
@@ -1602,14 +1602,14 @@ body.sorting * {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .cal-mark-completed {
   width: 5px;
   height: 5px;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .cal-mark-incomplete {
@@ -1617,7 +1617,7 @@ body.sorting * {
   height: 5px;
   box-sizing: border-box;
   border-radius: 1px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-fill);
   background: transparent;
 }
 
@@ -1625,7 +1625,7 @@ body.sorting * {
   width: 6px;
   height: 2px;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .cal-blank {
@@ -3525,4 +3525,10 @@ button.note-link-chip:hover {
 :root[data-skin='paper'] .task.done .bar .fill {
   background: var(--accent-raw);
   opacity: 0.9;
+}
+
+/* The KO outline and its letters are the same ink on the light skins. */
+:root[data-skin='mist'] .ko,
+:root[data-skin='paper'] .ko {
+  border-color: var(--accent-bright);
 }
