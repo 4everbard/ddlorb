@@ -430,7 +430,7 @@ input {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid var(--accent-dim);
+  border: 0;
   color: var(--accent-bright);
   font-family: var(--font-display);
   font-size: var(--fs-body);
@@ -2168,9 +2168,27 @@ body.sorting * {
   font-size: var(--fs-meta);
 }
 
+/* Fully hand-drawn slider: the native accent-color leaves the unfilled track a
+   dark grey, which looks broken on a light skin. */
 .set-orb-zoom input {
   flex: 1;
-  accent-color: var(--accent-raw);
+  height: 6px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.18);
+  cursor: pointer;
+}
+
+.set-orb-zoom input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: var(--accent-raw);
+  box-shadow: 0 1px 3px rgba(16, 42, 40, 0.35);
 }
 
 .set-switch {
@@ -2189,9 +2207,9 @@ body.sorting * {
   display: flex;
   align-items: center;
   padding: 2px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(var(--bg-rgb), 0.55);
+  background: rgba(var(--bg-rgb), 0.35);
   transition:
     background 0.16s ease,
     border-color 0.16s ease;
@@ -2218,7 +2236,7 @@ body.sorting * {
 
 .set-switch.on .set-switch-thumb {
   transform: translateX(13px);
-  background: var(--accent);
+  background: var(--accent-raw);
 }
 
 .set-switch:hover .set-switch-track {
@@ -3377,7 +3395,7 @@ button.note-link-chip:hover {
    --------------------------------------------------------------------------- */
 
 :root[data-skin='mist'] .sheet {
-  border-color: transparent;
+  border-color: rgba(255, 255, 255, 0.95);
   /* Even wash instead of streaks: one broad white veil from the top, a matching
      one from the bottom, then the tinted glass base. */
   background:
@@ -3423,7 +3441,7 @@ button.note-link-chip:hover {
 
 /* Paper is flat print: hairline borders, no depth, no sheen. */
 :root[data-skin='paper'] .sheet {
-  border-color: transparent;
+  border-color: rgba(40, 36, 28, 0.28);
   box-shadow: none;
 }
 
