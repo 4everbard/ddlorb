@@ -9,7 +9,11 @@ import {
   dialog,
   shell
 } from 'electron'
-import type { MenuItemConstructorOptions, WebContents } from 'electron'
+import type {
+  MenuItemConstructorOptions,
+  NativeImage,
+  WebContents
+} from 'electron'
 import {
   appendFileSync,
   copyFileSync,
@@ -19,7 +23,8 @@ import {
   readdirSync,
   renameSync,
   statSync,
-  unlinkSync
+  unlinkSync,
+  writeFileSync
 } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -1004,6 +1009,47 @@ function orbDirectory(): string {
   return app.getPath('userData')
 }
 
+/**
+ * Cuts away fully transparent margins so the artwork, not the canvas, fills the
+ * circle at zoom 1. Without this a picture with padding could be panned right
+ * out of the ball, which reads as the crop being wrong.
+ *
+ * Returns null when there is nothing to trim (opaque photos, already tight
+ * images, or anything too large to scan quickly).
+ */
+function trimTransparentMargins(image: NativeImage): NativeImage | null {
+  const size = image.getSize()
+  if (size.width * size.height > 16_000_000) return null
+
+  const bitmap = image.toBitmap()
+  if (bitmap.length < size.width * size.height * 4) return null
+
+  let minX = size.width
+  let minY = size.height
+  let maxX = -1
+  let maxY = -1
+  for (let y = 0; y < size.height; y++) {
+    const row = y * size.width * 4
+    for (let x = 0; x < size.width; x++) {
+      if (bitmap[row + x * 4 + 3] > 8) {
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+    }
+  }
+
+  if (maxX < 0) return null
+  const fullWidth = maxX - minX + 1
+  const fullHeight = maxY - minY + 1
+  const alreadyTight =
+    minX === 0 && minY === 0 && fullWidth === size.width && fullHeight === size.height
+  if (alreadyTight) return null
+
+  return image.crop({ x: minX, y: minY, width: fullWidth, height: fullHeight })
+}
+
 function orbFile(name: string | null): string | null {
   if (!name || !ORB_FILE_PATTERN.test(name)) return null
   return join(orbDirectory(), name)
@@ -1130,9 +1176,23 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
     }
 
     try {
-      const name = `orb.${ext}`
+      // Trim transparent padding so zoom 1 already fills the circle; otherwise
+      // the artwork can be panned completely out of the ball.
+      const source = nativeImage.createFromPath(file)
+      if (source.isEmpty()) return { ok: false, reason: 'failed' as const }
+      const trimmed = trimTransparentMargins(source)
+
+      let name = `orb.${ext}`
       const temp = join(orbDirectory(), `orb.upload-${Date.now()}.tmp`)
-      copyFileSync(file, temp)
+      if (trimmed) {
+        name = 'orb.png'
+        writeFileSync(temp, trimmed.toPNG())
+        const from = source.getSize()
+        const to = trimmed.getSize()
+        debug(`orb trimmed ${from.width}x${from.height} -> ${to.width}x${to.height}`)
+      } else {
+        copyFileSync(file, temp)
+      }
       clearOrbFiles()
       renameSync(temp, join(orbDirectory(), name))
       const saved = settings.save({
