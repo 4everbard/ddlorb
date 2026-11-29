@@ -3541,14 +3541,15 @@ button.note-link-chip:hover {
   border-color: var(--accent-bright);
 }
 
-/* Light skins: no accent hairline on the left of an opened task, and no tick
-   stripes across the progress bar - both read as scanlines on a pale sheet. */
+/* Light skins: no accent hairline on the left of an opened task, and no moving
+   scanline sweeping down the sheet. The tick marks on the progress bar stay -
+   they are the 10% scale, not decoration. */
 :root[data-skin='mist'] .task::before,
 :root[data-skin='paper'] .task::before {
   display: none;
 }
 
-:root[data-skin='mist'] .bar .ticks,
-:root[data-skin='paper'] .bar .ticks {
+:root[data-skin='mist'] .sheet-scan,
+:root[data-skin='paper'] .sheet-scan {
   display: none;
 }
