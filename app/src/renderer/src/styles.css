@@ -3540,3 +3540,15 @@ button.note-link-chip:hover {
 :root[data-skin='paper'] .ko {
   border-color: var(--accent-bright);
 }
+
+/* Light skins: no accent hairline on the left of an opened task, and no tick
+   stripes across the progress bar - both read as scanlines on a pale sheet. */
+:root[data-skin='mist'] .task::before,
+:root[data-skin='paper'] .task::before {
+  display: none;
+}
+
+:root[data-skin='mist'] .bar .ticks,
+:root[data-skin='paper'] .bar .ticks {
+  display: none;
+}
