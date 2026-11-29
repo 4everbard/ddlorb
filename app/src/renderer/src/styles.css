@@ -589,9 +589,9 @@ input {
   margin-top: 1px;
   position: relative;
   flex: 0 0 auto;
-  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  border: 1.5px solid var(--line-strong);
   border-radius: 5px;
-  background: rgba(var(--bg-rgb), 0.5);
+  background: var(--input-surface);
   transition:
     background 0.14s ease,
     border-color 0.14s ease,
@@ -776,11 +776,8 @@ input {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--accent-fill),
-    color-mix(in srgb, var(--accent-fill) 62%, #ffffff)
-  );
+  /* The picked colour, untouched: a gradient towards white read as "dirty". */
+  background: var(--accent-raw);
   box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.3);
   transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -794,7 +791,7 @@ input {
   background: repeating-linear-gradient(
     to right,
     transparent 0 calc(10% - 1px),
-    rgba(var(--bg-rgb), 0.55) calc(10% - 1px) 10%
+    rgba(255, 255, 255, 0.45) calc(10% - 1px) 10%
   );
 }
 
@@ -2315,11 +2312,7 @@ body.sorting * {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--accent-fill),
-    color-mix(in srgb, var(--accent-fill) 62%, #ffffff)
-  );
+  background: var(--accent-raw);
 }
 
 .set-identity {
@@ -3498,4 +3491,22 @@ button.note-link-chip:hover {
    separates it from mist, which keeps the gradient and the grain. */
 :root[data-skin='paper'] .sheet {
   background: var(--bg);
+}
+
+/* Paper: every task sits on a small sheet of its own so the list reads as a
+   stack of cards instead of one flat colour. */
+:root[data-skin='paper'] .task {
+  background: var(--card-surface);
+  border-color: rgba(40, 36, 28, 0.14);
+}
+
+:root[data-skin='mist'] .task {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.8);
+}
+/* Light skins: no glow under the bar - a coloured halo over a pale sheet reads
+   as a dirty edge rather than as depth. */
+:root[data-skin='mist'] .bar .fill,
+:root[data-skin='paper'] .bar .fill {
+  box-shadow: none;
 }
