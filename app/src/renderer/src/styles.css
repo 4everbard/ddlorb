@@ -64,7 +64,7 @@
     rgba(255, 255, 255, 0.62),
     rgba(255, 255, 255, 0) 30%
   );
-  --sheet-deco-opacity: 0.35;
+  --sheet-deco-opacity: 0;
   --card-surface: #ffffff;
   --input-surface: rgba(15, 31, 30, 0.05);
 }
@@ -3363,26 +3363,26 @@ button.note-link-chip:hover {
 
 :root[data-skin='mist'] .sheet {
   border-color: rgba(255, 255, 255, 0.95);
+  /* Even wash instead of streaks: one broad white veil from the top, a matching
+     one from the bottom, then the tinted glass base. */
   background:
-    linear-gradient(
-      118deg,
-      transparent 12%,
-      rgba(255, 255, 255, 0.95) 18%,
-      rgba(255, 255, 255, 0.12) 23%,
-      transparent 27%
+    radial-gradient(
+      130% 62% at 50% -6%,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.45) 42%,
+      rgba(255, 255, 255, 0) 78%
     ),
-    linear-gradient(
-      118deg,
-      transparent 29%,
-      rgba(255, 255, 255, 0.55) 32%,
-      transparent 35%
+    radial-gradient(
+      120% 48% at 50% 104%,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0) 72%
     ),
     radial-gradient(
       120% 66% at 50% -12%,
-      rgba(var(--accent-rgb), 0.26) 0%,
+      rgba(var(--accent-rgb), 0.2) 0%,
       rgba(var(--accent-rgb), 0) 62%
     ),
-    linear-gradient(158deg, #f8fdfc 0%, #d3e8e5 42%, #a9cbc8 100%);
+    linear-gradient(168deg, #f6fcfb 0%, #dcefec 44%, #b8d6d3 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
     inset 0 0 0 1px rgba(255, 255, 255, 0.7),
@@ -3390,28 +3390,6 @@ button.note-link-chip:hover {
     inset 0 -1px 0 rgba(16, 42, 40, 0.14),
     inset 0 -30px 60px rgba(16, 42, 40, 0.06);
 }
-
-/* The bright spot where the light hits the pane. */
-:root[data-skin='mist'] .sheet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      46% 30% at 20% 4%,
-      rgba(255, 255, 255, 1),
-      rgba(255, 255, 255, 0) 72%
-    ),
-    radial-gradient(
-      30% 18% at 78% 2%,
-      rgba(255, 255, 255, 0.7),
-      rgba(255, 255, 255, 0) 70%
-    );
-  mix-blend-mode: screen;
-}
-
 /* Cards are small panes of the same glass. */
 :root[data-skin='mist'] .set-card,
 :root[data-skin='mist'] .note-card,
