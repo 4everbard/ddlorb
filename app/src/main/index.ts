@@ -250,6 +250,20 @@ function ballInset(width: number, height: number): {
   }
 }
 
+/**
+ * Re-asserts the topmost level.
+ *
+ * `setIgnoreMouseEvents` rewrites the window's extended style on Windows, and the
+ * ball toggles click-through every time the cursor enters or leaves it. In
+ * practice that can leave the window out of the topmost band, so the level is
+ * re-applied instead of being set once at creation.
+ */
+function keepBallOnTop(): void {
+  if (!ballWindow || ballWindow.isDestroyed()) return
+  ballWindow.setAlwaysOnTop(true, 'screen-saver')
+  ballWindow.moveTop()
+}
+
 function applyBallIgnore(ignore: boolean): void {
   if (!ballWindow || ballWindow.isDestroyed()) return
   if (ballIgnoring === ignore) return
@@ -259,6 +273,7 @@ function applyBallIgnore(ignore: boolean): void {
   } else {
     ballWindow.setIgnoreMouseEvents(false)
   }
+  keepBallOnTop()
   debug(`ball ignore=${ignore}`)
 }
 
@@ -506,6 +521,7 @@ function createBallWindow(settings: SettingsStore): void {
   ballWindow.once('ready-to-show', () => {
     debug('ball ready-to-show')
     ballWindow?.showInactive()
+    keepBallOnTop()
   })
 
   ballWindow.on('close', (event) => {
@@ -653,8 +669,12 @@ function isBallVisible(): boolean {
 
 function setBallVisible(visible: boolean): boolean {
   if (!ballWindow || ballWindow.isDestroyed()) return false
-  if (visible) ballWindow.showInactive()
-  else ballWindow.hide()
+  if (visible) {
+    ballWindow.showInactive()
+    keepBallOnTop()
+  } else {
+    ballWindow.hide()
+  }
   refreshTrayMenu()
   debug(`ball visible=${visible}`)
   return isBallVisible()
