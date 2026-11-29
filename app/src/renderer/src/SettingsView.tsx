@@ -198,27 +198,14 @@ export function SettingsView({
 
       <section className="set-card">
         <div className="set-card-head">
-          <span className="set-card-title">实时预览</span>
-        </div>
-        <div className="set-preview">
-          <div className="set-preview-row">
-            <span className="set-preview-check" />
-            <span className="set-preview-title">DDLORB</span>
-            <span className="set-preview-pct">60%</span>
-          </div>
-          <div className="set-preview-bar">
-            <span style={{ width: '60%' }} />
-          </div>
-        </div>
-      </section>
-
-      <section className="set-card">
-        <div className="set-card-head">
-          <span className="set-card-title">外观</span>
+          <span className="set-card-title">外观 / 配色</span>
           <span className="set-card-value">
-            {SKIN_LABELS[settings.skin].name}
+            {SKIN_LABELS[settings.skin].name} · {isDefault ? '默认色' : '自定义'}
           </span>
         </div>
+        {/* The skin picker shares this card: the colour dialog is a popup that
+            cannot leave the window, so every row above it pushes it further down
+            and closer to being clipped. */}
         <div className="set-skins" role="radiogroup" aria-label="外观">
           {SKIN_OPTIONS.map((option) => (
             <button
@@ -233,15 +220,6 @@ export function SettingsView({
               <span className="set-skin-name">{option.name}</span>
             </button>
           ))}
-        </div>
-      </section>
-
-      <section className="set-card">
-        <div className="set-card-head">
-          <span className="set-card-title">主题色 / 字体色</span>
-          <span className="set-card-value">
-            {isDefault ? '默认' : '自定义'}
-          </span>
         </div>
         <div className="set-colors">
           <label className="set-color">
@@ -286,6 +264,23 @@ export function SettingsView({
           </button>
         </div>
       </section>
+
+      <section className="set-card">
+        <div className="set-card-head">
+          <span className="set-card-title">实时预览</span>
+        </div>
+        <div className="set-preview">
+          <div className="set-preview-row">
+            <span className="set-preview-check" />
+            <span className="set-preview-title">DDLORB</span>
+            <span className="set-preview-pct">60%</span>
+          </div>
+          <div className="set-preview-bar">
+            <span style={{ width: '60%' }} />
+          </div>
+        </div>
+      </section>
+
 
       <section className="set-card">
         <div className="set-card-head">
