@@ -44,6 +44,7 @@
     "productName": "DDLORB",
     "asar": true,
     "electronDist": "node_modules/electron/dist",
+    "electronLanguages": ["zh-CN", "en-US"],
     "directories": {
       "output": "release"
     },
