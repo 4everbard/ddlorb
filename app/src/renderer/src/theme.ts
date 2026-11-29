@@ -127,12 +127,12 @@ export function deriveThemeVars(
         ? hslToHex(0, 0, 42)
         : hslToHex(
             h,
-            Math.min(72, Math.max(30, s * 0.82)),
+            Math.min(58, Math.max(26, s * 0.58)),
             Math.min(46, Math.max(24, l * 0.52))
           )
       const bright = neutral
         ? hslToHex(0, 0, 58)
-        : hslToHex(h, s, Math.min(60, l * 0.75 + 10))
+        : hslToHex(h, Math.min(58, s * 0.6), Math.min(58, l * 0.72 + 10))
       const dim = neutral
         ? hslToHex(0, 0, 16)
         : hslToHex(h, Math.max(18, s - 12), Math.max(16, l * 0.35))
@@ -140,7 +140,7 @@ export function deriveThemeVars(
       // picked colour can stay light, unlike text which needs the dark ink.
       const fill = neutral
         ? hslToHex(0, 0, 70)
-        : hslToHex(h, Math.min(100, Math.max(40, s)), Math.min(74, Math.max(56, l * 0.8)))
+        : hslToHex(h, Math.min(56, Math.max(28, s * 0.55)), Math.min(72, Math.max(56, l * 0.8)))
       vars['--accent'] = ink
       vars['--accent-bright'] = bright
       vars['--accent-dim'] = dim

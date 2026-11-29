@@ -3402,37 +3402,6 @@ button.note-link-chip:hover {
     inset 0 -1px 0 rgba(16, 42, 40, 0.14),
     inset 0 -30px 60px rgba(16, 42, 40, 0.06);
 }
-/* Chromatic dispersion: the hairline rim of a glass edge splitting light. */
-:root[data-skin='mist'] .sheet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  border-radius: inherit;
-  pointer-events: none;
-  padding: 1.5px;
-  background: conic-gradient(
-    from 200deg,
-    rgba(255, 154, 162, 0.9),
-    rgba(255, 214, 165, 0.9),
-    rgba(202, 255, 191, 0.9),
-    rgba(155, 246, 255, 0.9),
-    rgba(160, 196, 255, 0.9),
-    rgba(189, 178, 255, 0.9),
-    rgba(255, 198, 255, 0.9),
-    rgba(255, 154, 162, 0.9)
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0.3;
-  mix-blend-mode: screen;
-}
 /* Cards are small panes of the same glass. */
 :root[data-skin='mist'] .set-card,
 :root[data-skin='mist'] .note-card,
