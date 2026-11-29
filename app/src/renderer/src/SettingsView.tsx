@@ -206,6 +206,16 @@ export function SettingsView({
         {/* The skin picker shares this card: the colour dialog is a popup that
             cannot leave the window, so every row above it pushes it further down
             and closer to being clipped. */}
+        <div className="set-preview">
+          <div className="set-preview-row">
+            <span className="set-preview-check" />
+            <span className="set-preview-title">DDLORB</span>
+            <span className="set-preview-pct">60%</span>
+          </div>
+          <div className="set-preview-bar">
+            <span style={{ width: '60%' }} />
+          </div>
+        </div>
         <div className="set-skins" role="radiogroup" aria-label="外观">
           {SKIN_OPTIONS.map((option) => (
             <button
@@ -265,79 +275,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="set-card">
-        <div className="set-card-head">
-          <span className="set-card-title">实时预览</span>
-        </div>
-        <div className="set-preview">
-          <div className="set-preview-row">
-            <span className="set-preview-check" />
-            <span className="set-preview-title">DDLORB</span>
-            <span className="set-preview-pct">60%</span>
-          </div>
-          <div className="set-preview-bar">
-            <span style={{ width: '60%' }} />
-          </div>
-        </div>
-      </section>
 
 
-      <section className="set-card">
-        <div className="set-card-head">
-          <span className="set-card-title">顶部标识</span>
-          <span className="set-card-value">
-            {settings.headerBadge === '01' &&
-            settings.headerTitle === 'DASHBOARD'
-              ? '默认'
-              : '自定义'}
-          </span>
-        </div>
-        <div className="set-identity">
-          <label>
-            <span>圆形标识</span>
-            <input
-              value={badge}
-              maxLength={2}
-              onChange={(event) => setBadge(event.target.value)}
-              onBlur={commitHeader}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              }}
-              aria-label="顶部圆形标识文字"
-            />
-          </label>
-          <label className="set-identity-wide">
-            <span>标题</span>
-            <input
-              value={title}
-              maxLength={20}
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={commitHeader}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              }}
-              aria-label="顶部标题文字"
-            />
-          </label>
-        </div>
-        <div className="set-identity-actions">
-          <button
-            className="set-reset"
-            type="button"
-            disabled={
-              settings.headerBadge === '01' &&
-              settings.headerTitle === 'DASHBOARD'
-            }
-            onClick={() => {
-              setBadge('01')
-              setTitle('DASHBOARD')
-              onChange({ headerBadge: '01', headerTitle: 'DASHBOARD' })
-            }}
-          >
-            恢复默认
-          </button>
-        </div>
-      </section>
 
       <section className="set-card">
         <div className="set-card-head">
@@ -456,6 +395,56 @@ export function SettingsView({
         </button>
         {orbMessage && <p className="set-orb-message">{orbMessage}</p>}
       </section>
+
+      <section className="set-card">
+        <div className="set-card-head">
+          <span className="set-card-title">顶部标识</span>
+          <button
+            className="set-link"
+            type="button"
+            disabled={
+              settings.headerBadge === '01' &&
+              settings.headerTitle === 'DASHBOARD'
+            }
+            onClick={() => {
+              setBadge('01')
+              setTitle('DASHBOARD')
+              onChange({ headerBadge: '01', headerTitle: 'DASHBOARD' })
+            }}
+          >
+            恢复默认
+          </button>
+        </div>
+        <div className="set-identity">
+          <label>
+            <span>圆形标识</span>
+            <input
+              value={badge}
+              maxLength={2}
+              onChange={(event) => setBadge(event.target.value)}
+              onBlur={commitHeader}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+              aria-label="顶部圆形标识文字"
+            />
+          </label>
+          <label className="set-identity-wide">
+            <span>标题</span>
+            <input
+              value={title}
+              maxLength={20}
+              onChange={(event) => setTitle(event.target.value)}
+              onBlur={commitHeader}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+              aria-label="顶部标题文字"
+            />
+          </label>
+        </div>
+      </section>
+
 
       <section className="set-card">
         <div className="set-card-head">

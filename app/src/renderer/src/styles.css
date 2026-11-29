@@ -70,11 +70,11 @@
 }
 
 :root[data-skin='paper'] {
-  --bg: #ece7dc;
-  --bg-rgb: 236, 231, 220;
-  --surface: #fffefb;
-  --surface-2: #fbfaf6;
-  --surface-3: #efece4;
+  --bg: #e6dccb;
+  --bg-rgb: 230, 220, 203;
+  --surface: #fffdf7;
+  --surface-2: #fbf8f0;
+  --surface-3: #ece5d6;
   --text: #1d1c19;
   --text-rgb: 29, 28, 25;
   --text-dim: #4a4741;
@@ -92,7 +92,7 @@
   --inset-fade: none;
   --sheet-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
   --sheet-deco-opacity: 0;
-  --card-surface: #fffefb;
+  --card-surface: #fffdf7;
   --input-surface: rgba(29, 28, 25, 0.05);
 }
 
@@ -3392,4 +3392,50 @@ button.note-link-chip:hover {
 :root[data-skin='paper'] .calendar,
 :root[data-skin='paper'] .tabbar {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+/* Small text button in a card head (replaces a whole actions row). */
+.set-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.set-link:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.set-identity {
+  margin-top: 7px;
+}
+
+/* Paper reads as print: tighter corners and hairline rules instead of depth. */
+:root[data-skin='paper'] .set-card,
+:root[data-skin='paper'] .note-card,
+:root[data-skin='paper'] .cal-item,
+:root[data-skin='paper'] .calendar,
+:root[data-skin='paper'] .tabbar,
+:root[data-skin='paper'] .task {
+  border-radius: 6px;
+}
+
+:root[data-skin='paper'] .sheet {
+  border-radius: 12px;
+}
+
+:root[data-skin='paper'] .set-skin,
+:root[data-skin='paper'] .set-color,
+:root[data-skin='paper'] .set-reset,
+:root[data-skin='paper'] .due-input,
+:root[data-skin='paper'] .task-title-input {
+  border-radius: 4px;
+}
+/* Paper: a single flat sheet colour, no radial glow and no sheen - that is what
+   separates it from mist, which keeps the gradient and the grain. */
+:root[data-skin='paper'] .sheet {
+  background: var(--bg);
 }
