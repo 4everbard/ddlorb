@@ -662,6 +662,7 @@ function setBallVisible(visible: boolean): boolean {
 
 function currentAppStatus(): AppStatus {
   return {
+    version: app.getVersion(),
     packaged: app.isPackaged,
     loginItemEnabled: loginItem?.isEnabled() ?? false,
     trayCreated: Boolean(tray),

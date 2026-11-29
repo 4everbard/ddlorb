@@ -123,6 +123,8 @@ function Panel() {
     setNotes,
     setAnnotations
   } = useTasks()
+  // Shown under the wordmark instead of a hardcoded release number.
+  const [appVersion, setAppVersion] = useState('')
   const [tab, setTab] = useState<TabKey>('tasks')
   const [multiSelect, setMultiSelect] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -270,6 +272,22 @@ function Panel() {
       })
       .catch((reason) => {
         console.error('[ddlorb] settings:get failed', reason)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // The version comes from the main process so a release bump needs no code edit.
+  useEffect(() => {
+    let alive = true
+    void window.mikuboard?.app
+      ?.getStatus()
+      .then((status) => {
+        if (alive) setAppVersion(status.version)
+      })
+      .catch(() => {
+        // Leave the label empty rather than print a wrong number.
       })
     return () => {
       alive = false
@@ -865,7 +883,7 @@ function Panel() {
           </div>
           <div className="head-copy">
             <div className="wordmark">{settings.headerTitle}</div>
-            <div className="head-sub">v0.2.1</div>
+            <div className="head-sub">v{appVersion}</div>
           </div>
           <div
             className="head-date"

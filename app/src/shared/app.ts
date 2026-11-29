@@ -7,6 +7,8 @@
  */
 
 export type AppStatus = {
+  /** app.getVersion(); the panel shows this instead of a hardcoded number. */
+  version: string
   packaged: boolean
   loginItemEnabled: boolean
   trayCreated: boolean
