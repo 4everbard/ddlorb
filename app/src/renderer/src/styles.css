@@ -877,7 +877,6 @@ body.sorting * {
   line-height: 1.2;
   letter-spacing: 0.02em;
   transform: rotate(-8deg);
-  box-shadow: 2px 2px 0 rgba(var(--accent-rgb), 0.22);
   animation: stamp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -3524,10 +3523,6 @@ button.note-link-chip:hover {
    let the tick plus the KO stamp carry the "done" signal. */
 :root[data-skin='mist'] .task.done .bar .fill,
 :root[data-skin='paper'] .task.done .bar .fill {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent-raw) 88%, #ffffff),
-    color-mix(in srgb, var(--accent-raw) 52%, #ffffff)
-  );
-  opacity: 0.92;
+  background: var(--accent-raw);
+  opacity: 0.9;
 }
