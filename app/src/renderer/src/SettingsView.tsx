@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { Settings, Skin } from '../../shared/settings'
 import defaultOrb from './assets/ddlorb-logo.png'
+import { coverSize, offsetToPx, panLimit } from './orb-fit'
 
 const DEFAULT_ACCENT = '#39c5bb'
 const DEFAULT_TEXT = '#e8f7f5'
@@ -53,12 +54,48 @@ export function SettingsView({
   const cropRef = useRef(crop)
   cropRef.current = crop
   const stageRef = useRef<HTMLSpanElement>(null)
+  const [natural, setNatural] = useState({ width: 0, height: 0 })
+  const [stage, setStage] = useState(132)
   const dragRef = useRef<{
     pointerX: number
     pointerY: number
     x: number
     y: number
   } | null>(null)
+
+  // The preview is laid out at the picture's cover size, so its natural size and
+  // the box size are needed for every offset calculation.
+  useEffect(() => {
+    if (!orbUrl) {
+      setNatural({ width: 0, height: 0 })
+      return
+    }
+    const image = new Image()
+    image.onload = () =>
+      setNatural({ width: image.naturalWidth, height: image.naturalHeight })
+    image.src = orbUrl
+  }, [orbUrl])
+
+  useEffect(() => {
+    const node = stageRef.current
+    if (node && node.clientWidth > 0) setStage(node.clientWidth)
+  }, [settings.orbImage])
+
+  const box = { width: stage, height: stage }
+  const base = coverSize(natural, box)
+
+  const toPercent = (
+    px: { x: number; y: number },
+    zoom: number
+  ): { x: number; y: number } => {
+    const limit = panLimit(base, box, zoom)
+    const clamp = (value: number, max: number): number =>
+      Math.max(-max, Math.min(max, value))
+    return {
+      x: box.width ? (clamp(px.x, limit.width) / box.width) * 100 : 0,
+      y: box.height ? (clamp(px.y, limit.height) / box.height) * 100 : 0
+    }
+  }
 
   useEffect(() => {
     setCrop({ zoom: settings.orbZoom, x: settings.orbX, y: settings.orbY })
@@ -128,8 +165,6 @@ export function SettingsView({
     }
   }
 
-  const maxOffset = (crop.zoom - 1) * 50
-
   const commitCrop = (): void => {
     onChange({
       orbZoom: cropRef.current.zoom,
@@ -139,13 +174,18 @@ export function SettingsView({
   }
 
   const changeZoom = (zoom: number): void => {
-    const max = (zoom - 1) * 50
-    setCrop((current) => ({
-      zoom,
-      x: Math.min(max, Math.max(-max, current.x)),
-      y: Math.min(max, Math.max(-max, current.y))
-    }))
+    setCrop((current) => {
+      const limit = panLimit(base, box, zoom)
+      const px = offsetToPx({ x: current.x, y: current.y }, box, limit)
+      return { zoom, ...toPercent(px, zoom) }
+    })
   }
+
+  const offsetPx = offsetToPx(
+    { x: crop.x, y: crop.y },
+    box,
+    panLimit(base, box, crop.zoom)
+  )
 
   return (
     <section className="settings-view">
@@ -332,26 +372,16 @@ export function SettingsView({
               }}
               onPointerMove={(event) => {
                 const drag = dragRef.current
-                const stage = stageRef.current
-                if (!drag || !stage) return
-                const size = stage.clientWidth || 1
-                setCrop((current) => ({
-                  ...current,
-                  x: Math.min(
-                    maxOffset,
-                    Math.max(
-                      -maxOffset,
-                      drag.x + ((event.clientX - drag.pointerX) / size) * 100
-                    )
-                  ),
-                  y: Math.min(
-                    maxOffset,
-                    Math.max(
-                      -maxOffset,
-                      drag.y + ((event.clientY - drag.pointerY) / size) * 100
-                    )
-                  )
-                }))
+                if (!drag) return
+                setCrop((current) => {
+                  const limit = panLimit(base, box, current.zoom)
+                  const from = offsetToPx({ x: drag.x, y: drag.y }, box, limit)
+                  const next = {
+                    x: from.x + (event.clientX - drag.pointerX),
+                    y: from.y + (event.clientY - drag.pointerY)
+                  }
+                  return { ...current, ...toPercent(next, current.zoom) }
+                })
               }}
               onPointerUp={(event) => {
                 if (dragRef.current) {
@@ -371,7 +401,9 @@ export function SettingsView({
                 alt=""
                 draggable={false}
                 style={{
-                  transform: `translate(${crop.x}%, ${crop.y}%) scale(${crop.zoom})`
+                  width: `${base.width * crop.zoom}px`,
+                  height: `${base.height * crop.zoom}px`,
+                  transform: `translate(-50%, -50%) translate(${offsetPx.x}px, ${offsetPx.y}px)`
                 }}
               />
             </span>

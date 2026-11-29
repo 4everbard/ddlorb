@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import defaultOrb from './assets/ddlorb-logo.png'
+import { coverSize, offsetToPx, panLimit } from './orb-fit'
 import { averageProgress, remainingCount } from './store'
 import { useTasks } from './useTasks'
 import { applyTheme } from './theme'
@@ -23,8 +24,37 @@ export function Ball() {
   const [orbUrl, setOrbUrl] = useState<string | null>(null)
   const [orbCrop, setOrbCrop] = useState({ zoom: 1, x: 0, y: 0 })
   const [orbRing, setOrbRing] = useState(true)
+  const [natural, setNatural] = useState({ width: 0, height: 0 })
+  const [coreSize, setCoreSize] = useState(74)
+  const coreRef = useRef<HTMLSpanElement>(null)
   const dragRef = useRef<{ pointerId: number } | null>(null)
   const { tasks } = useTasks({ readOnly: true })
+
+  // The orb picture is laid out at its cover size and then translated, so the
+  // natural size and the circle size drive the crop (see orb-fit.ts).
+  useEffect(() => {
+    if (!orbUrl) {
+      setNatural({ width: 0, height: 0 })
+      return
+    }
+    const image = new Image()
+    image.onload = () =>
+      setNatural({ width: image.naturalWidth, height: image.naturalHeight })
+    image.src = orbUrl
+  }, [orbUrl])
+
+  useEffect(() => {
+    const node = coreRef.current
+    if (node && node.clientWidth > 0) setCoreSize(node.clientWidth)
+  }, [])
+
+  const box = { width: coreSize, height: coreSize }
+  const base = coverSize(natural, box)
+  const offsetPx = offsetToPx(
+    { x: orbCrop.x, y: orbCrop.y },
+    box,
+    panLimit(base, box, orbCrop.zoom)
+  )
 
   // The ball window follows the same accent / text colours and orb image as
   // the panel, refreshed whenever the main process broadcasts a settings save.
@@ -154,14 +184,16 @@ export function Ball() {
             style={{ '--p': summary.pct } as CSSProperties}
           />
         )}
-        <span className="orb-core">
+        <span className="orb-core" ref={coreRef}>
           <img
             className="orb-art"
             src={orbUrl ?? defaultOrb}
             alt=""
             draggable={false}
             style={{
-              transform: `translate(${orbCrop.x}%, ${orbCrop.y}%) scale(${orbCrop.zoom})`
+              width: `${base.width * orbCrop.zoom}px`,
+              height: `${base.height * orbCrop.zoom}px`,
+              transform: `translate(-50%, -50%) translate(${offsetPx.x}px, ${offsetPx.y}px)`
             }}
           />
         </span>
