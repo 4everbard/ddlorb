@@ -11,6 +11,7 @@
   --accent-dim: #2d8f89;
   /* Fill colour for bars and the ring; the dark skin reuses the accent. */
   --accent-fill: #39c5bb;
+  --accent-raw: #39c5bb;
   --text: #e8f7f5;
   --text-rgb: 232, 247, 245;
   --text-dim: #9dbdb9;
@@ -55,6 +56,7 @@
   --accent: #0d8b84;
   --accent-rgb: 13, 139, 132;
   --accent-fill: #4fc4bb;
+  --accent-raw: #39c5bb;
   --accent-bright: #0f7d76;
   --accent-dim: #7fd4cc;
   --shadow-soft: 0 6px 16px rgba(16, 42, 40, 0.12);
@@ -87,6 +89,7 @@
   --accent: #2a7a72;
   --accent-rgb: 42, 122, 114;
   --accent-fill: #4aa79e;
+  --accent-raw: #39c5bb;
   --accent-bright: #1d6a63;
   --accent-dim: #93cfc8;
   --shadow-soft: none;
@@ -195,7 +198,7 @@ input {
   border-radius: 50%;
   background: conic-gradient(
     from -90deg,
-    var(--accent-fill) 0 calc(var(--p, 0) * 1%),
+    var(--accent-raw) 0 calc(var(--p, 0) * 1%),
     rgba(var(--accent-rgb), 0.16) calc(var(--p, 0) * 1%) 100%
   );
   -webkit-mask: radial-gradient(
@@ -2167,7 +2170,7 @@ body.sorting * {
 
 .set-orb-zoom input {
   flex: 1;
-  accent-color: var(--accent);
+  accent-color: var(--accent-raw);
 }
 
 .set-switch {
@@ -3374,7 +3377,7 @@ button.note-link-chip:hover {
    --------------------------------------------------------------------------- */
 
 :root[data-skin='mist'] .sheet {
-  border-color: rgba(255, 255, 255, 0.95);
+  border-color: transparent;
   /* Even wash instead of streaks: one broad white veil from the top, a matching
      one from the bottom, then the tinted glass base. */
   background:
@@ -3397,8 +3400,8 @@ button.note-link-chip:hover {
     linear-gradient(168deg, #f6fcfb 0%, #dcefec 44%, #b8d6d3 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
-    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(16, 42, 40, 0.14),
     inset 0 -30px 60px rgba(16, 42, 40, 0.06);
 }
@@ -3420,7 +3423,7 @@ button.note-link-chip:hover {
 
 /* Paper is flat print: hairline borders, no depth, no sheen. */
 :root[data-skin='paper'] .sheet {
-  border-color: rgba(40, 36, 28, 0.28);
+  border-color: transparent;
   box-shadow: none;
 }
 

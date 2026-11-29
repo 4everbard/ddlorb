@@ -21,6 +21,7 @@ export const THEME_VAR_KEYS = [
   '--accent-bright',
   '--accent-dim',
   '--accent-fill',
+  '--accent-raw',
   '--bg',
   '--bg-rgb',
   '--surface',
@@ -145,6 +146,7 @@ export function deriveThemeVars(
       vars['--accent-bright'] = bright
       vars['--accent-dim'] = dim
       vars['--accent-fill'] = fill
+      vars['--accent-raw'] = accent
       vars['--bg'] = hslToHex(h, Math.round(Math.max(4, s) * 0.12), skin === 'paper' ? 97 : 95)
       vars['--bg-rgb'] = rgbTriplet(hexToRgb(vars['--bg']))
       vars['--surface'] = hslToHex(h, Math.round(Math.max(4, s) * 0.08), 99)
@@ -155,6 +157,7 @@ export function deriveThemeVars(
 
     vars['--accent'] = accent
     vars['--accent-fill'] = accent
+    vars['--accent-raw'] = accent
     vars['--accent-bright'] = hslToHex(
       h,
       Math.min(100, s + 6),
