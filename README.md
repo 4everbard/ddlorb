@@ -29,12 +29,14 @@ v0.2.1
 
 ## 下载与安装
 
-**暂未发布**；发布后会是一个便携 zip，解压双击 `DDLORB.exe` 即可。
+**[下载 DDLORB 0.2.1](https://github.com/4everbard/ddlorb/releases/latest)**（Windows 便携版，约 148 MB）
 
-> 应用没有代码签名，所以首次运行时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，  
+解压后双击 `DDLORB.exe` 即可，免安装、不写注册表。
+
+> 应用没有代码签名，所以首次运行时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，
 > 点「**更多信息 → 仍要运行**」即可。
 
-**现在可以从源码跑**（在仓库根目录打开终端，也就是能看到 `README.md` 和 `app/` 的那一层）：
+也可以从源码跑（在仓库根目录打开终端，也就是能看到 `README.md` 和 `app/` 的那一层）：
 
 ```powershell
 cd app
