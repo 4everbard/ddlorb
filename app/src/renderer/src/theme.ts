@@ -119,10 +119,21 @@ export function deriveThemeVars(
     if (light) {
       // On white, the picked colour is usually too bright to read. Keep the hue
       // and saturation, pull the lightness down for text, borders and fills.
-      const ink = hslToHex(h, Math.min(100, Math.max(35, s)), Math.min(46, Math.max(22, l * 0.5)))
+      // A near-neutral pick (white, grey) must stay neutral - forcing a minimum
+      // saturation would turn white into a red-brown.
+      const neutral = s < 8
+      const ink = neutral
+        ? hslToHex(0, 0, 42)
+        : hslToHex(h, Math.max(35, s), Math.min(46, Math.max(22, l * 0.5)))
+      const bright = neutral
+        ? hslToHex(0, 0, 58)
+        : hslToHex(h, s, Math.min(60, l * 0.75 + 10))
+      const dim = neutral
+        ? hslToHex(0, 0, 16)
+        : hslToHex(h, Math.max(18, s - 12), Math.max(16, l * 0.35))
       vars['--accent'] = ink
-      vars['--accent-bright'] = hslToHex(h, Math.min(100, s), Math.min(60, l * 0.75 + 10))
-      vars['--accent-dim'] = hslToHex(h, Math.max(18, s - 12), Math.max(16, l * 0.35))
+      vars['--accent-bright'] = bright
+      vars['--accent-dim'] = dim
       vars['--bg'] = hslToHex(h, Math.round(Math.max(4, s) * 0.12), skin === 'paper' ? 97 : 95)
       vars['--bg-rgb'] = rgbTriplet(hexToRgb(vars['--bg']))
       vars['--surface'] = hslToHex(h, Math.round(Math.max(4, s) * 0.08), 99)

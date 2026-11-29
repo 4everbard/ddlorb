@@ -233,21 +233,6 @@ export function SettingsView({
         </div>
         <div className="set-colors">
           <label className="set-color">
-            <span className="set-color-label">主题色</span>
-            <input
-              className="set-color-input"
-              type="color"
-              value={settings.accentColor ?? DEFAULT_ACCENT}
-              aria-label="主题色"
-              onChange={(event) =>
-                onChange({ accentColor: event.target.value })
-              }
-            />
-            <span className="set-color-value">
-              {settings.accentColor ?? '默认'}
-            </span>
-          </label>
-          <label className="set-color">
             <span className="set-color-label">字体色</span>
             <input
               className="set-color-input"
@@ -260,6 +245,21 @@ export function SettingsView({
             />
             <span className="set-color-value">
               {settings.foregroundColor ?? '默认'}
+            </span>
+          </label>
+          <label className="set-color">
+            <span className="set-color-label">主题色</span>
+            <input
+              className="set-color-input"
+              type="color"
+              value={settings.accentColor ?? DEFAULT_ACCENT}
+              aria-label="主题色"
+              onChange={(event) =>
+                onChange({ accentColor: event.target.value })
+              }
+            />
+            <span className="set-color-value">
+              {settings.accentColor ?? '默认'}
             </span>
           </label>
           <button
