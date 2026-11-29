@@ -77,7 +77,7 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 | 文件 | 内容 |
 |---|---|
 | `<userData>\data\tasks.json` | 信封 `{ tasks, archived, notes, annotations }` |
-| `<userData>\settings.json` | `accentColor / foregroundColor / orbImage / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId` |
+| `<userData>\settings.json` | `skin / accentColor / foregroundColor / orbImage / orbZoom / orbX / orbY / orbRing / headerBadge / headerTitle / ballX / ballY / ballDisplayId` |
 | `<userData>\orb.<ext>` | 用户上传的球心，单文件；换图时先删旧的 |
 
 球心只接受 png / jpg / jpeg / webp，单张 ≤ 8MB，以 data URL 传给渲染层（不把文件路径暴露给页面）。
@@ -107,15 +107,32 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 比较时缺失的时间部分补齐到当天 23:59。只选了日期时内部就存 23:59，所以显式选 23:59  
 和只选日期在界面上是同一种显示。
 
-## 主题
+## 外观与主题
 
-`app/src/renderer/src/theme.ts`：
+两件事分开：**外观（skin）** 决定底色和质感，**主题色 / 字体色** 决定强调色和文字色。
 
 ```
+skin 三选一（night / mist / paper）→ <html data-skin="..."> → styles.css 里该皮肤的一段变量
 用户选两个颜色（accent / foreground）
-  → deriveThemeVars() 派生：亮色、暗色、低透明度、背景近黑
-  → 写成 CSS 变量（--accent / --accent-rgb / --accent-bright / --surface-* ...）
+  → deriveThemeVars(accent, foreground, skin)
+  → 写成 CSS 变量：--accent / --accent-fill / --accent-raw / --accent-rgb / --surface-* ...
 ```
+
+| 外观 | 底色 | 卡片 | 装饰 |
+|---|---|---|---|
+| `night` | 近黑 | 半透明深色 | 网格 + 颗粒 + 扫描线 |
+| `mist` | 冷白玻璃 | 半透明白 + 立体边 | 顶部泛光 |
+| `paper` | 暖米 | 米白 + 1px 边框 | 无 |
+
+强调色拆成三个用途，**不要混用**：
+
+| 变量 | 用途 | 明亮外观下的值 |
+|---|---|---|
+| `--accent` | 文字、边框 | 压暗到可读（上限 58% 饱和度） |
+| `--accent-fill` | 进度条、预览条 | 浅一档 |
+| `--accent-raw` | 滑杆、悬浮球进度环 | **用户选的原色，不改** |
+
+中性色（白、灰）走单独分支：HSL 里白色 h=0 就是红色，强行加饱和度会变成红棕。
 
 界面里只允许用变量，不硬编码颜色；字号同理走 `--fs-title/body/meta/caption`。  
 这条约束是「换主题不炸」的唯一保证。
@@ -132,10 +149,11 @@ app/src/
 │   ├─ App.tsx            窗口分支 + 面板状态与视图
 │   ├─ BallView.tsx       悬浮球窗口（只读数据）
 │   ├─ RepeatField.tsx    周期选择器
+│   ├─ orb-fit.ts         球心裁剪数学（两个窗口共用）
 │   ├─ useTasks.ts        BoardData 的读取与提交
 │   ├─ NotesView / CalendarView / Calendar / SettingsView / TabBar
-│   ├─ theme.ts           颜色派生
-│   └─ styles.css         全部样式（token 在顶部）
+│   ├─ theme.ts           颜色派生（按 skin 分支）
+│   └─ styles.css         全部样式（token 在顶部，皮肤变量在后面）
 └─ shared/      tasks.ts（模型 + 纯函数）、settings.ts、panel-fit.ts
 ```
 
@@ -153,10 +171,13 @@ pnpm start        # 启动（dev profile 与打包版互不影响）
 
 | 命令 | 作用 |
 |---|---|
-| `pnpm test` | 三个 node 测试一起跑（存储 / 开机自启 / 更新检查） |
+| `pnpm test` | 四个 node 测试一起跑（存储 / 面板尺寸 / 更新检查 / 日期与周期） |
 | `pnpm typecheck` | 类型检查，不产出 |
 | `pnpm build` | 编译到 `app/out/` |
 | `pnpm dist` | 打包成 `app/release/DDLORB-<版本>-win.zip`（不进 git） |
+
+测试脚本在 `app/scripts/test-*.mjs`，**不在打包范围内**（`build.files` 只有 `out/**/*`），
+所以它们不会进 Release。
 
 ## 加东西时改哪里
 
@@ -164,6 +185,7 @@ pnpm start        # 启动（dev profile 与打包版互不影响）
 | ------- | ------------------------------------------------------------- |
 | 任务上的新字段 | `shared/tasks.ts` 的类型 + `normalizeBoard` 的解析 + 界面             |
 | 新设置项    | `shared/settings.ts` 的 `Settings` + 设置页 + 主进程默认值              |
+| 新外观     | `styles.css` 里加一段 `[data-skin='x']` 变量 + `shared/settings.ts` 的 `Skin` + 设置页那一行 |
 | 新的系统能力  | `preload/index.ts` 加一个通道 + `main/index.ts` 的 `ipcMain.handle` |
 | 新的栏     | `TabBar` 加一项、`App.tsx` 的分支、新建一个 `*View.tsx`                   |
 
