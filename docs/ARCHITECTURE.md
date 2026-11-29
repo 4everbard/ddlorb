@@ -171,7 +171,7 @@ pnpm start        # 启动（dev profile 与打包版互不影响）
 
 | 命令 | 作用 |
 |---|---|
-| `pnpm test` | 四个 node 测试一起跑（存储 / 面板尺寸 / 更新检查 / 日期与周期） |
+| `pnpm test` | 五个 node 测试一起跑（存储 / 面板尺寸 / 更新检查 / 日期与周期 / 颜色派生） |
 | `pnpm typecheck` | 类型检查，不产出 |
 | `pnpm build` | 编译到 `app/out/` |
 | `pnpm dist` | 打包成 `app/release/DDLORB-<版本>-win.zip`（不进 git） |
