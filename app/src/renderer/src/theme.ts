@@ -20,6 +20,7 @@ export const THEME_VAR_KEYS = [
   '--accent-rgb',
   '--accent-bright',
   '--accent-dim',
+  '--accent-fill',
   '--bg',
   '--bg-rgb',
   '--surface',
@@ -124,16 +125,26 @@ export function deriveThemeVars(
       const neutral = s < 8
       const ink = neutral
         ? hslToHex(0, 0, 42)
-        : hslToHex(h, Math.max(35, s), Math.min(46, Math.max(22, l * 0.5)))
+        : hslToHex(
+            h,
+            Math.min(72, Math.max(30, s * 0.82)),
+            Math.min(46, Math.max(24, l * 0.52))
+          )
       const bright = neutral
         ? hslToHex(0, 0, 58)
         : hslToHex(h, s, Math.min(60, l * 0.75 + 10))
       const dim = neutral
         ? hslToHex(0, 0, 16)
         : hslToHex(h, Math.max(18, s - 12), Math.max(16, l * 0.35))
+      // Bars and the orb ring use the fill token: they are large areas where the
+      // picked colour can stay light, unlike text which needs the dark ink.
+      const fill = neutral
+        ? hslToHex(0, 0, 70)
+        : hslToHex(h, Math.min(100, Math.max(40, s)), Math.min(74, Math.max(56, l * 0.8)))
       vars['--accent'] = ink
       vars['--accent-bright'] = bright
       vars['--accent-dim'] = dim
+      vars['--accent-fill'] = fill
       vars['--bg'] = hslToHex(h, Math.round(Math.max(4, s) * 0.12), skin === 'paper' ? 97 : 95)
       vars['--bg-rgb'] = rgbTriplet(hexToRgb(vars['--bg']))
       vars['--surface'] = hslToHex(h, Math.round(Math.max(4, s) * 0.08), 99)
@@ -143,6 +154,7 @@ export function deriveThemeVars(
     }
 
     vars['--accent'] = accent
+    vars['--accent-fill'] = accent
     vars['--accent-bright'] = hslToHex(
       h,
       Math.min(100, s + 6),
