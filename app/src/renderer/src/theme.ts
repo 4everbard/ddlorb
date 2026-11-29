@@ -126,7 +126,7 @@ export function deriveThemeVars(
       const neutral = s < 8
       const ink = neutral
         ? hslToHex(0, 0, 42)
-        : hslToHex(
+        : readableInk(
             h,
             Math.min(58, Math.max(26, s * 0.58)),
             Math.min(46, Math.max(24, l * 0.52))
@@ -186,6 +186,40 @@ export function deriveThemeVars(
  * to read, so anything brighter than ~55% lightness is pulled down instead of
  * being used as-is (the user still picks the hue).
  */
+/**
+ * WCAG relative luminance, 0 (black) to 1 (white).
+ *
+ * Used to guarantee that text stays readable: a bright pick (yellow, cyan) has a
+ * high luminance no matter how "dark" its HSL lightness looks to the eye.
+ */
+function luminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex)
+  const channel = (value: number): number => {
+    const c = value / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+}
+
+/** Above this luminance white text stops being readable (roughly 3:1). */
+const MAX_TEXT_LUMINANCE = 0.26
+
+/**
+ * Steps the lightness down until the colour is dark enough to read on a light
+ * background, keeping hue and saturation. 100 iterations is a safety net; in
+ * practice this ends within ten steps.
+ */
+function readableInk(h: number, s: number, startLightness: number): string {
+  let lightness = startLightness
+  let hex = hslToHex(h, s, lightness)
+  for (let i = 0; i < 100 && luminance(hex) > MAX_TEXT_LUMINANCE; i++) {
+    lightness -= 1
+    if (lightness < 4) break
+    hex = hslToHex(h, s, lightness)
+  }
+  return hex
+}
+
 function finishText(
   vars: ThemeVars,
   foregroundColor: string | null,
@@ -198,7 +232,9 @@ function finishText(
   const { h, s, l } = rgbToHsl(rgb)
 
   if (light) {
-    const ink = hslToHex(h, Math.min(60, s), Math.min(28, Math.max(10, l)))
+    // Yellow and cyan look "light" in HSL but are blinding on white, so the
+    // lightness is walked down until the measured luminance is readable.
+    const ink = readableInk(h, Math.min(60, s), Math.min(28, Math.max(8, l)))
     vars['--text'] = ink
     vars['--text-rgb'] = rgbTriplet(hexToRgb(ink))
     vars['--text-dim'] = hslToHex(h, Math.min(45, s), Math.min(45, Math.max(30, l + 14)))
