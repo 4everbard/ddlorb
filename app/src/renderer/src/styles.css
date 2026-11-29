@@ -3510,3 +3510,11 @@ button.note-link-chip:hover {
 :root[data-skin='paper'] .bar .fill {
   box-shadow: none;
 }
+/* A completed row used --accent-bright, which on a light skin is the darkened
+   variant - so finishing a task turned its bar muddy. Keep the picked colour and
+   let the tick plus the KO stamp carry the "done" signal. */
+:root[data-skin='mist'] .task.done .bar .fill,
+:root[data-skin='paper'] .task.done .bar .fill {
+  background: var(--accent-raw);
+  opacity: 0.9;
+}
