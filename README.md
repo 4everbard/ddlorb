@@ -31,7 +31,7 @@ v0.2.1
 
 **[下载 DDLORB 0.2.1](https://github.com/4everbard/ddlorb/releases/latest)**（Windows 便携版，约 148 MB）
 
-解压后双击 `DDLORB.exe` 即可，免安装、不写注册表。
+解压后双击 `DDLORB.exe` 即可。
 
 > 应用没有代码签名，所以首次运行时 Windows SmartScreen 可能提示「Windows 已保护你的电脑」，
 > 点「**更多信息 → 仍要运行**」即可。
