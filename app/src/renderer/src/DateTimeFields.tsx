@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const pad2 = (value: number): string => String(value).padStart(2, '0')
@@ -54,6 +54,40 @@ function DateField({
   })
   const rootRef = useRef<HTMLSpanElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(
+    null
+  )
+
+  // Flip above/below and clamp to the viewport after the menu has been measured.
+  // The task detail sits near the bottom of the panel, where a menu that always
+  // opens downward gets clipped by the window and cannot even be scrolled to.
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null)
+      return
+    }
+    const root = rootRef.current
+    const menu = menuRef.current
+    if (!root || !menu) return
+    const rect = root.getBoundingClientRect()
+    const width = menu.offsetWidth || 236
+    const height = menu.offsetHeight || 250
+    const pad = 6
+    const gap = 7
+    const left = Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad))
+    let top =
+      placement === 'up' ? rect.top - gap - height : rect.bottom + gap
+    if (placement === 'up' && top < pad) {
+      const below = rect.bottom + gap
+      if (below + height <= window.innerHeight - pad) top = below
+    }
+    if (placement === 'down' && top + height > window.innerHeight - pad) {
+      const above = rect.top - gap - height
+      if (above >= pad) top = above
+    }
+    top = Math.max(pad, Math.min(top, window.innerHeight - height - pad))
+    setMenuPos({ left, top })
+  }, [open, placement, value, viewMonth])
 
   useEffect(() => {
     if (!open) return
@@ -120,6 +154,7 @@ function DateField({
         setOpen((current) => !current)
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
         if (event.key === 'Escape') setOpen(false)
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
@@ -139,14 +174,16 @@ function DateField({
           className="date-menu"
           role="dialog"
           aria-label="选择日期"
-          style={{
-            position: 'fixed',
-            left: Math.max(6, Math.min(rootRef.current.getBoundingClientRect().left, window.innerWidth - 244)),
-            top: placement === 'up'
-              ? rootRef.current.getBoundingClientRect().top - 7
-              : rootRef.current.getBoundingClientRect().bottom + 7,
-            transform: placement === 'up' ? 'translateY(-100%)' : undefined
-          }}
+          style={
+            menuPos
+              ? { position: 'fixed', left: menuPos.left, top: menuPos.top }
+              : {
+                  position: 'fixed',
+                  left: -9999,
+                  top: -9999,
+                  visibility: 'hidden'
+                }
+          }
         >
           <div className="date-menu-head">
             <span className="date-menu-title">
@@ -231,8 +268,42 @@ function TimeField({
   const menuRef = useRef<HTMLDivElement>(null)
   const hourRef = useRef<HTMLDivElement>(null)
   const minuteRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(
+    null
+  )
   const hour = value ? value.slice(0, 2) : '00'
   const minute = value ? value.slice(3, 5) : '00'
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null)
+      return
+    }
+    const root = rootRef.current
+    const menu = menuRef.current
+    if (!root || !menu) return
+    const rect = root.getBoundingClientRect()
+    const width = menu.offsetWidth || 158
+    const height = menu.offsetHeight || 200
+    const pad = 6
+    const gap = 7
+    const left = Math.max(
+      pad,
+      Math.min(rect.right - width, window.innerWidth - width - pad)
+    )
+    let top =
+      placement === 'up' ? rect.top - gap - height : rect.bottom + gap
+    if (placement === 'up' && top < pad) {
+      const below = rect.bottom + gap
+      if (below + height <= window.innerHeight - pad) top = below
+    }
+    if (placement === 'down' && top + height > window.innerHeight - pad) {
+      const above = rect.top - gap - height
+      if (above >= pad) top = above
+    }
+    top = Math.max(pad, Math.min(top, window.innerHeight - height - pad))
+    setMenuPos({ left, top })
+  }, [open, placement])
 
   useEffect(() => {
     if (!open) return
@@ -288,6 +359,7 @@ function TimeField({
         setOpen((current) => !current)
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
         if (event.key === 'Escape') setOpen(false)
         if ((event.key === 'Enter' || event.key === ' ') && !disabled) {
           event.preventDefault()
@@ -317,14 +389,16 @@ function TimeField({
           className="time-menu"
           role="dialog"
           aria-label="选择时间"
-          style={{
-            position: 'fixed',
-            left: Math.max(6, Math.min(rootRef.current.getBoundingClientRect().right - 158, window.innerWidth - 166)),
-            top: placement === 'up'
-              ? rootRef.current.getBoundingClientRect().top - 7
-              : rootRef.current.getBoundingClientRect().bottom + 7,
-            transform: placement === 'up' ? 'translateY(-100%)' : undefined
-          }}
+          style={
+            menuPos
+              ? { position: 'fixed', left: menuPos.left, top: menuPos.top }
+              : {
+                  position: 'fixed',
+                  left: -9999,
+                  top: -9999,
+                  visibility: 'hidden'
+                }
+          }
         >
           <div className="time-menu-head">
             <span>时</span>

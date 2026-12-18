@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   formatDueAt,
@@ -126,9 +126,11 @@ export function CalendarView({
   const [addText, setAddText] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
+  const skipEditBlurRef = useRef(false)
 
   // Changing the day closes any in-progress add / edit for the old day.
   useEffect(() => {
+    skipEditBlurRef.current = false
     setAdding(false)
     setAddText('')
     setEditingId(null)
@@ -283,11 +285,13 @@ export function CalendarView({
   }
 
   const startEdit = (annotation: Annotation): void => {
+    skipEditBlurRef.current = false
     setEditingId(annotation.id)
     setEditText(annotation.text)
   }
 
   const commitEdit = (annotation: Annotation): void => {
+    skipEditBlurRef.current = true
     const value = editText.trim()
     if (value && value !== annotation.text) {
       onUpdateAnnotation(annotation.id, value)
@@ -297,8 +301,15 @@ export function CalendarView({
   }
 
   const cancelEdit = (): void => {
+    skipEditBlurRef.current = true
     setEditingId(null)
     setEditText('')
+  }
+
+  const changeMonth = (next: Date): void => {
+    setMonth(next)
+    // Keep the detail pane on a day that exists in the displayed month.
+    setDay(localDateKey(next))
   }
 
   const empty =
@@ -320,7 +331,7 @@ export function CalendarView({
         <>
           <MonthCalendar
             month={month}
-            onMonthChange={setMonth}
+            onMonthChange={changeMonth}
             marked={marked}
             completed={completedDays}
             incomplete={unfinishedDays}
@@ -373,6 +384,7 @@ export function CalendarView({
                         aria-label="标注文字"
                         onChange={(event) => setEditText(event.target.value)}
                         onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing) return
                           if (event.key === 'Enter') {
                             event.preventDefault()
                             commitEdit(annotation)
@@ -382,6 +394,13 @@ export function CalendarView({
                             event.stopPropagation()
                             cancelEdit()
                           }
+                        }}
+                        onBlur={() => {
+                          if (skipEditBlurRef.current) {
+                            skipEditBlurRef.current = false
+                            return
+                          }
+                          commitEdit(annotation)
                         }}
                       />
                     ) : (
@@ -544,6 +563,7 @@ export function CalendarView({
                   aria-label="标注内容"
                   onChange={(event) => setAddText(event.target.value)}
                   onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return
                     if (event.key === 'Escape') {
                       event.preventDefault()
                       event.stopPropagation()

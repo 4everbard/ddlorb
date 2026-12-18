@@ -1,6 +1,6 @@
 # DDLORB
 
-v0.2.2
+v0.2.3-trial.1（本地试用构建，公开下载仍为 v0.2.2）
 
 ## 它是什么
 
@@ -74,7 +74,9 @@ ddlorb/
 │  ├─ src/              # 源码：main / preload / renderer / shared
 │  ├─ scripts/          # 启动 / 测试 / 截图脚本
 │  └─ release/          # 打包产物（zip，不进 git）
-├─ docs/                # 架构说明、截图、标志源文件
+├─ docs/                # 架构说明
+├─ screenshots/         # README 截图
+├─ assets/              # README 支持区图片
 └─ LICENSE
 ```
 
@@ -83,7 +85,7 @@ ddlorb/
 
 ```powershell
 cd app
-pnpm test       # 单元测试：数据存储 / 开机自启 / 更新检查
+pnpm test       # 六套单元测试：存储与恢复 / 开机自启 / 更新 / 任务周期 / 颜色 / 球心裁剪
 pnpm typecheck  # 类型检查，只检查不改文件
 ```
 
@@ -100,6 +102,7 @@ pnpm typecheck  # 类型检查，只检查不改文件
 - **提醒你**：没有通知、没有推送、没有红点。
 - **跨平台**：目前只有 Windows。
 - **同步或多端**：没有账号、没有云、没有遥测，数据是本地文件，要同步自己同步那几个文件。
+- **联网**：应用启动后会向公开的版本号 JSON 发一次检查更新请求（之后每天一次），不上传任何本地数据。
 
 ---
 

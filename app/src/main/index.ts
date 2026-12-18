@@ -27,6 +27,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -42,7 +43,7 @@ import { checkUpdateFeed } from './update-check'
 import { createUpdateStateStore } from './update-state'
 import { UPDATE_FEED_URL } from './update-config'
 import type { AppStatus } from '../shared/app'
-import type { BoardData } from '../shared/tasks'
+import type { BoardData, DataNotice } from '../shared/tasks'
 import { PANEL_DESIGN, fitPanelToWorkArea } from '../shared/panel-fit'
 import type { UpdateCheckResult } from '../shared/update'
 
@@ -50,7 +51,7 @@ import type { UpdateCheckResult } from '../shared/update'
 // crash before app.whenReady(). A small tray UI does not need GPU rendering.
 app.disableHardwareAcceleration()
 
-const DEBUG = process.env.MIKUBOARD_DEBUG === '1'
+const DEBUG = process.env.DDLORB_DEBUG === '1'
 const LOG_MAX_BYTES = 1024 * 1024
 
 /**
@@ -87,7 +88,7 @@ function log(message: string): void {
   writeLog(message)
 }
 
-/** Only with MIKUBOARD_DEBUG=1: the noisy per-event detail. */
+/** Only with DDLORB_DEBUG=1: the noisy per-event detail. */
 function debug(message: string): void {
   if (DEBUG) writeLog(message)
 }
@@ -104,7 +105,7 @@ process.on('unhandledRejection', (reason) => {
  * dev registration passes the profile as a Chromium-style switch instead.
  */
 function userDataFromArgv(argv: string[]): string | null {
-  const prefix = '--mikuboard-user-data='
+  const prefix = '--ddlorb-user-data='
   for (const arg of argv) {
     if (arg.startsWith(prefix) && arg.length > prefix.length) {
       return arg.slice(prefix.length)
@@ -114,7 +115,9 @@ function userDataFromArgv(argv: string[]): string | null {
 }
 
 const userDataOverride =
-  process.env.MIKUBOARD_USER_DATA ?? userDataFromArgv(process.argv)
+  !app.isPackaged
+    ? (process.env.DDLORB_USER_DATA ?? userDataFromArgv(process.argv))
+    : null
 if (userDataOverride) {
   try {
     mkdirSync(userDataOverride, { recursive: true })
@@ -148,6 +151,9 @@ let updateStateStore: ReturnType<typeof createUpdateStateStore> | null = null
 let updateTimer: ReturnType<typeof setInterval> | null = null
 let updateInitialTimer: ReturnType<typeof setTimeout> | null = null
 let isQuitting = false
+let quitFlushStarted = false
+let allowQuit = false
+let quitFlushTimer: ReturnType<typeof setTimeout> | null = null
 let dragOrigin: { x: number; y: number } | null = null
 let dragWindowOrigin: {
   x: number
@@ -171,10 +177,12 @@ log(
   `boot electron=${process.versions.electron} node=${process.versions.node} argv=${process.argv.join(' ')}`
 )
 
-// Dev runs use the detached launcher, which skips the single-instance lock so
-// a stale packaged/dev process cannot block local testing. Production keeps it.
+// Dev runs use the detached launcher, which can skip the single-instance lock
+// when explicitly requested. A packaged build never ignores the lock.
 const hasLock =
-  process.env.MIKUBOARD_DEV === '1' ? true : app.requestSingleInstanceLock()
+  !app.isPackaged && process.env.DDLORB_DEV === '1'
+    ? true
+    : app.requestSingleInstanceLock()
 debug(`singleInstanceLock=${hasLock}`)
 if (!hasLock) {
   app.quit()
@@ -191,8 +199,13 @@ function preloadPath(): string {
   return join(__dirname, '../preload/index.js')
 }
 
+/** The dev-server URL is a development-only input, never honored by a build. */
+function devRendererUrl(): string | undefined {
+  return app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
+}
+
 function loadWindow(win: BrowserWindow, role: 'ball' | 'panel'): void {
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  const devUrl = devRendererUrl()
   if (devUrl) {
     const url = new URL(devUrl)
     url.searchParams.set('win', role)
@@ -202,6 +215,37 @@ function loadWindow(win: BrowserWindow, role: 'ball' | 'panel'): void {
       query: { win: role }
     })
   }
+}
+
+/** These two local windows may reload themselves, but never navigate away. */
+function lockDownNavigation(win: BrowserWindow): void {
+  const contents = win.webContents
+  let allowedOrigin: string | null = null
+  try {
+    const devUrl = devRendererUrl()
+    allowedOrigin = devUrl ? new URL(devUrl).origin : null
+  } catch {
+    allowedOrigin = null
+  }
+  const localPage = pathToFileURL(
+    join(__dirname, '../renderer/index.html')
+  ).href
+  const isOwnPage = (raw: string): boolean => {
+    try {
+      const url = new URL(raw)
+      if (allowedOrigin) return url.origin === allowedOrigin
+      return url.protocol === 'file:' && url.href.split('?')[0] === localPage
+    } catch {
+      return false
+    }
+  }
+  contents.on('will-navigate', (event, url) => {
+    if (!isOwnPage(url)) event.preventDefault()
+  })
+  contents.on('will-redirect', (event, url) => {
+    if (!isOwnPage(url)) event.preventDefault()
+  })
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
 }
 
 function primaryWorkArea() {
@@ -506,12 +550,13 @@ function createBallWindow(settings: SettingsStore): void {
       preload: preloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: true
     }
   })
 
   ballWindow.setAlwaysOnTop(true, 'screen-saver')
   ballWindow.setIgnoreMouseEvents(true, { forward: true })
+  lockDownNavigation(ballWindow)
   loadWindow(ballWindow, 'ball')
   startBallHoverPolling()
 
@@ -556,11 +601,12 @@ function createPanelWindow(): void {
       preload: preloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: true
     }
   })
 
   panelWindow.setAlwaysOnTop(true, 'screen-saver')
+  lockDownNavigation(panelWindow)
   panelWindow.webContents.on('did-fail-load', (_event, code, description) => {
     debug(`panel did-fail-load ${code} ${description}`)
   })
@@ -711,7 +757,7 @@ function openUpdateDownload(): void {
 
 async function promptUpdate(result: UpdateCheckResult): Promise<void> {
   if (
-    process.env.MIKUBOARD_UPDATE_NO_DIALOG === '1' ||
+    (!app.isPackaged && process.env.DDLORB_UPDATE_NO_DIALOG === '1') ||
     !result.latestVersion
   ) {
     return
@@ -781,7 +827,10 @@ async function runUpdateCheck(
     return result
   }
 
-  if (manual && process.env.MIKUBOARD_UPDATE_NO_DIALOG !== '1') {
+  if (
+    manual &&
+    (app.isPackaged || process.env.DDLORB_UPDATE_NO_DIALOG !== '1')
+  ) {
     const message =
       result.status === 'disabled'
         ? '还没有配置更新源。'
@@ -804,7 +853,10 @@ async function runUpdateCheck(
  * it can exercise the real PowerShell path without touching the real desktop.
  */
 function shortcutDirectory(): string {
-  return process.env.MIKUBOARD_SHORTCUT_TEST_DIR || app.getPath('desktop')
+  return (
+    (!app.isPackaged && process.env.DDLORB_SHORTCUT_TEST_DIR) ||
+    app.getPath('desktop')
+  )
 }
 
 const execFileAsync = promisify(execFile)
@@ -819,7 +871,14 @@ async function createDesktopShortcut(): Promise<boolean> {
   try {
     const target = process.execPath
     const packaged = app.isPackaged
-    const args = packaged ? '' : `"${app.getAppPath()}"`
+    const args = packaged
+      ? ''
+      : [
+          `"${app.getAppPath()}"`,
+          '--disable-gpu',
+          '--no-sandbox',
+          `--ddlorb-user-data="${app.getPath('userData')}"`
+        ].join(' ')
     const cwd = packaged ? dirname(target) : app.getAppPath()
     const shortcutPath = join(shortcutDirectory(), 'DDLORB.lnk')
     const iconPath = shortcutIconPath()
@@ -829,12 +888,12 @@ async function createDesktopShortcut(): Promise<boolean> {
     // Windows shells, which falls back to the square exe icon.
     const script = `
 $ws = New-Object -ComObject WScript.Shell
-$s = $ws.CreateShortcut($env:MIKUBOARD_SHORTCUT_PATH)
-$s.TargetPath = $env:MIKUBOARD_SHORTCUT_TARGET
-$s.Arguments = $env:MIKUBOARD_SHORTCUT_ARGS
-$s.WorkingDirectory = $env:MIKUBOARD_SHORTCUT_CWD
+$s = $ws.CreateShortcut($env:DDLORB_SHORTCUT_PATH)
+$s.TargetPath = $env:DDLORB_SHORTCUT_TARGET
+$s.Arguments = $env:DDLORB_SHORTCUT_ARGS
+$s.WorkingDirectory = $env:DDLORB_SHORTCUT_CWD
 $s.Description = 'DDLORB'
-$s.IconLocation = $env:MIKUBOARD_SHORTCUT_ICON
+$s.IconLocation = $env:DDLORB_SHORTCUT_ICON
 $s.Save()
 `
     const encoded = Buffer.from(script, 'utf16le').toString('base64')
@@ -847,11 +906,11 @@ $s.Save()
         {
           env: {
             ...process.env,
-            MIKUBOARD_SHORTCUT_PATH: shortcutPath,
-            MIKUBOARD_SHORTCUT_TARGET: target,
-            MIKUBOARD_SHORTCUT_ARGS: args,
-            MIKUBOARD_SHORTCUT_CWD: cwd,
-            MIKUBOARD_SHORTCUT_ICON: `${iconPath},0`
+            DDLORB_SHORTCUT_PATH: shortcutPath,
+            DDLORB_SHORTCUT_TARGET: target,
+            DDLORB_SHORTCUT_ARGS: args,
+            DDLORB_SHORTCUT_CWD: cwd,
+            DDLORB_SHORTCUT_ICON: `${iconPath},0`
           },
           windowsHide: true,
           timeout: 5000,
@@ -1015,6 +1074,17 @@ function broadcastTasks(
   }
 }
 
+let lastTaskNoticeJson = 'null'
+
+/** Tell the panel when a storage warning appears (or disappears after a save). */
+function publishTaskNotice(notice: DataNotice | null): void {
+  const json = JSON.stringify(notice)
+  if (json === lastTaskNoticeJson) return
+  lastTaskNoticeJson = json
+  if (!panelWindow || panelWindow.isDestroyed()) return
+  panelWindow.webContents.send('tasks:notice-changed', notice)
+}
+
 /** v0.2 §3.7-B: the ball icon lives in userData as `orb.<ext>`. */
 const ORB_MAX_BYTES = 8 * 1024 * 1024
 const ORB_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp']
@@ -1114,10 +1184,19 @@ function broadcastSettings(data: Settings): void {
   }
 }
 
+/** The orb file can change while its `orb.<ext>` name stays the same. */
+function broadcastOrbChanged(): void {
+  for (const win of [ballWindow, panelWindow]) {
+    if (!win || win.isDestroyed()) continue
+    win.webContents.send('orb:changed')
+  }
+}
+
 function registerIpc(store: TaskStore, settings: SettingsStore): void {
   ipcMain.handle('tasks:get', (event) => {
     const { board, changed } = store.archiveDue()
     if (changed) broadcastTasks(event.sender, board)
+    publishTaskNotice(store.notice())
     return board
   })
 
@@ -1126,9 +1205,9 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
   ipcMain.handle('tasks:notice', () => store.notice())
 
   ipcMain.handle('tasks:save', (event, input: unknown) => {
-    store.save(input)
-    const { board } = store.archiveDue()
+    const board = store.saveAndArchive(input)
     broadcastTasks(event.sender, board)
+    publishTaskNotice(null)
     return board
   })
 
@@ -1154,9 +1233,9 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
 
   ipcMain.handle('orb:pick', async (event) => {
     let file: string | null = null
-    if (process.env.MIKUBOARD_ORB_TEST_FILE) {
+    if (!app.isPackaged && process.env.DDLORB_ORB_TEST_FILE) {
       // Test hook: lets the CDP smoke pick a file without a native dialog.
-      file = process.env.MIKUBOARD_ORB_TEST_FILE
+      file = process.env.DDLORB_ORB_TEST_FILE
     } else {
       const parent = BrowserWindow.fromWebContents(event.sender) ?? panelWindow
       const options = {
@@ -1196,6 +1275,7 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
       }
     }
 
+    let temp: string | null = null
     try {
       // Trim transparent padding so zoom 1 already fills the circle; otherwise
       // the artwork can be panned completely out of the ball.
@@ -1204,7 +1284,7 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
       const trimmed = trimTransparentMargins(source)
 
       let name = `orb.${ext}`
-      const temp = join(orbDirectory(), `orb.upload-${Date.now()}.tmp`)
+      temp = join(orbDirectory(), `orb.upload-${Date.now()}.tmp`)
       if (trimmed) {
         name = 'orb.png'
         writeFileSync(temp, trimmed.toPNG())
@@ -1214,7 +1294,6 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
       } else {
         copyFileSync(file, temp)
       }
-      clearOrbFiles()
       renameSync(temp, join(orbDirectory(), name))
       const saved = settings.save({
         orbImage: name,
@@ -1222,12 +1301,26 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
         orbX: 0,
         orbY: 0
       })
+      // Only retire the previous picture after the new file is in place and
+      // the pointer to it has been persisted. If the rename or settings write
+      // fails, the old setting still refers to an existing file.
+      clearOrbFiles(name)
       broadcastSettings(saved)
+      broadcastOrbChanged()
       debug(`orb imported ${name} ${size} bytes`)
       return { ok: true as const, settings: saved }
     } catch (error) {
       debug(`orb import failed: ${String(error)}`)
       return { ok: false, reason: 'failed' as const }
+    } finally {
+      try {
+        for (const name of readdirSync(orbDirectory())) {
+          if (!name.startsWith('orb.upload-') || !name.endsWith('.tmp')) continue
+          unlinkSync(join(orbDirectory(), name))
+        }
+      } catch {
+        // Stale temp files are harmless; the next import tries again.
+      }
     }
   })
 
@@ -1240,6 +1333,7 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
       orbY: 0
     })
     broadcastSettings(saved)
+    broadcastOrbChanged()
     debug('orb reset to default')
     return saved
   })
@@ -1450,7 +1544,12 @@ app.whenReady().then(() => {
   if (initialSettings.orbImage) {
     const file = orbFile(initialSettings.orbImage)
     if (!file || !existsSync(file)) {
-      settingsStore.save({ orbImage: null })
+      settingsStore.save({
+        orbImage: null,
+        orbZoom: 1,
+        orbX: 0,
+        orbY: 0
+      })
       debug(`orb file missing, reset to default: ${initialSettings.orbImage}`)
     }
   }
@@ -1506,6 +1605,9 @@ app.whenReady().then(() => {
         debug(`auto archive archived=${board.archived.length}`)
         broadcastTasks(null, board)
       }
+      // A runtime quarantine changes no task data, yet it must still reach
+      // the panel instead of staying in main-process memory forever.
+      publishTaskNotice(store.notice())
     } catch (error) {
       debug(`auto archive failed: ${String(error)}`)
     }
@@ -1522,7 +1624,7 @@ app.on('window-all-closed', () => {
   // Tray app: keep running until explicitly quit.
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   log('before-quit')
   isQuitting = true
   if (ballHoverTimer) {
@@ -1552,6 +1654,43 @@ app.on('before-quit', () => {
   if (updateInitialTimer) {
     clearTimeout(updateInitialTimer)
     updateInitialTimer = null
+  }
+
+  if (allowQuit) return
+  const panelContents =
+    panelWindow && !panelWindow.isDestroyed()
+      ? panelWindow.webContents
+      : null
+  if (!panelContents || panelContents.isDestroyed()) {
+    allowQuit = true
+    return
+  }
+
+  // Give the renderer a chance to commit inline edits and flush its 180ms
+  // debounced board save. Never hold shutdown hostage: cap the wait.
+  event.preventDefault()
+  if (quitFlushStarted) return
+  quitFlushStarted = true
+  let finished = false
+  const finishQuit = (): void => {
+    if (finished) return
+    finished = true
+    if (quitFlushTimer) {
+      clearTimeout(quitFlushTimer)
+      quitFlushTimer = null
+    }
+    allowQuit = true
+    app.quit()
+  }
+  ipcMain.once('tasks:flush-done', finishQuit)
+  quitFlushTimer = setTimeout(() => {
+    log('flush before quit timed out')
+    finishQuit()
+  }, 1200)
+  try {
+    panelContents.send('tasks:flush-request')
+  } catch {
+    finishQuit()
   }
 })
 

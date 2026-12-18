@@ -67,6 +67,13 @@ export type DataNotice =
       message: string
     }
   | {
+      kind: 'recovered'
+      /** Renamed damaged file, or null when the rename itself failed. */
+      path: string | null
+      backupPath: string
+      message: string
+    }
+  | {
       kind: 'sections'
       sections: BoardSection[]
       message: string
@@ -85,10 +92,10 @@ export function endOfDayIso(offsetDays = 0, now = new Date()): string {
 /**
  * A brand-new profile starts with an empty board.
  *
- * v0.2.0 seeded four demo tasks into the real data file on first launch; one of
- * them carried the retired "mikuboard" product name and showed up on the very
- * first screen. Demo content for screenshots is injected by the screenshot
- * script into its own throwaway profile instead.
+ * Older builds seeded four demo tasks into the real data file on first launch;
+ * that looked like real data and showed up on the very first screen. Demo
+ * content for screenshots is injected by the screenshot script into its own
+ * throwaway profile instead.
  */
 export function createEmptyBoard(): BoardData {
   return {
@@ -294,6 +301,12 @@ export function normalizeBoard(input: unknown): BoardData {
   if (!isRecord(input)) {
     throw new Error('board data must be an object or a task array')
   }
+  // Notes / annotations / archive may be absent in older envelopes, but an
+  // object without a tasks array is not a board. Treating `{}` as an empty
+  // board would let the first edit overwrite a real data file and its backup.
+  if (!Object.prototype.hasOwnProperty.call(input, 'tasks')) {
+    throw new Error('board data has no tasks section')
+  }
   return {
     tasks: normalizeTasks(input.tasks),
     archived: normalizeArchived(input.archived),
@@ -345,6 +358,11 @@ export function normalizeBoardSections(
   if (!isRecord(input)) {
     throw new Error('board data must be an object or a task array')
   }
+  // An object without a tasks array is not a board envelope (for example `{}`).
+  // Treat it as corrupt instead of silently loading an empty library.
+  if (!Object.prototype.hasOwnProperty.call(input, 'tasks')) {
+    throw new Error('board data has no tasks section')
+  }
 
   const invalidSections: BoardSection[] = []
   const readSection = <T>(
@@ -352,8 +370,8 @@ export function normalizeBoardSections(
     normalize: (value: unknown) => T[]
   ): T[] => {
     const raw = input[key]
-    // A missing key is an empty section, not a corrupt one: older envelopes
-    // and hand-written files may legitimately omit arrays.
+    // Optional arrays may be omitted by older envelopes. `tasks` is required
+    // above so a foreign or truncated object cannot masquerade as an empty board.
     if (raw === undefined) return []
     if (!Array.isArray(raw)) {
       invalidSections.push(key)

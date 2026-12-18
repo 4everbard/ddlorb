@@ -5,7 +5,11 @@ import defaultOrb from './assets/ddlorb-logo.png'
 import { coverSize, offsetToPx, panLimit } from './orb-fit'
 
 const DEFAULT_ACCENT = '#39c5bb'
-const DEFAULT_TEXT = '#e8f7f5'
+const DEFAULT_TEXT_BY_SKIN: Record<Skin, string> = {
+  night: '#e8f7f5',
+  mist: '#14181a',
+  paper: '#1d1c19'
+}
 
 const SKIN_OPTIONS: Array<{ id: Skin; name: string }> = [
   { id: 'night', name: '极夜' },
@@ -25,6 +29,7 @@ type SettingsViewProps = {
   orbBusy: boolean
   orbMessage: string | null
   onChange: (patch: Partial<Settings>) => void
+  onPreview: (patch: Partial<Settings>) => void
   onPickOrb: () => void
   onResetOrb: () => void
 }
@@ -35,6 +40,7 @@ export function SettingsView({
   orbBusy,
   orbMessage,
   onChange,
+  onPreview,
   onPickOrb,
   onResetOrb
 }: SettingsViewProps) {
@@ -46,6 +52,10 @@ export function SettingsView({
   const [loginBusy, setLoginBusy] = useState(false)
   const [shortcutBusy, setShortcutBusy] = useState(false)
   const [shortcutMessage, setShortcutMessage] = useState<string | null>(null)
+  const colorTimerRef = useRef<number | null>(null)
+  const pendingColorRef = useRef<Partial<Settings>>({})
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
   const [crop, setCrop] = useState({
     zoom: settings.orbZoom,
     x: settings.orbX,
@@ -66,13 +76,14 @@ export function SettingsView({
   // The preview is laid out at the picture's cover size, so its natural size and
   // the box size are needed for every offset calculation.
   useEffect(() => {
+    setNatural({ width: 0, height: 0 })
     if (!orbUrl) {
-      setNatural({ width: 0, height: 0 })
       return
     }
     const image = new Image()
     image.onload = () =>
       setNatural({ width: image.naturalWidth, height: image.naturalHeight })
+    image.onerror = () => setNatural({ width: 0, height: 0 })
     image.src = orbUrl
   }, [orbUrl])
 
@@ -83,6 +94,10 @@ export function SettingsView({
 
   const box = { width: stage, height: stage }
   const base = coverSize(natural, box)
+  // Before the picture has decoded, `base` temporarily means a square. Any
+  // clamp in that window would write the wrong offset back, so editing stays
+  // disabled until the real natural size is known.
+  const naturalReady = natural.width > 0 && natural.height > 0
 
   const toPercent = (
     px: { x: number; y: number },
@@ -108,7 +123,7 @@ export function SettingsView({
 
   useEffect(() => {
     let alive = true
-    void window.mikuboard?.app
+    void window.ddlorb?.app
       ?.getStatus()
       .then((status) => {
         if (alive) setLoginItemEnabled(status.loginItemEnabled)
@@ -122,7 +137,7 @@ export function SettingsView({
   }, [])
 
   const toggleLoginItem = async (): Promise<void> => {
-    const api = window.mikuboard?.app
+    const api = window.ddlorb?.app
     if (!api || loginBusy) return
     setLoginBusy(true)
     try {
@@ -136,7 +151,7 @@ export function SettingsView({
   }
 
   const createShortcut = async (): Promise<void> => {
-    const api = window.mikuboard?.app
+    const api = window.ddlorb?.app
     if (!api || shortcutBusy) return
     setShortcutBusy(true)
     setShortcutMessage(null)
@@ -165,7 +180,48 @@ export function SettingsView({
     }
   }
 
+  // Native colour pickers fire continuously while the user drags. Preview
+  // locally on every event, but only persist one merged patch after a short
+  // pause instead of rewriting settings.json (and waking both windows) per frame.
+  const flushColors = (): void => {
+    if (colorTimerRef.current !== null) {
+      window.clearTimeout(colorTimerRef.current)
+      colorTimerRef.current = null
+    }
+    const patch = pendingColorRef.current
+    pendingColorRef.current = {}
+    if (Object.keys(patch).length > 0) onChange(patch)
+  }
+
+  const scheduleColor = (patch: Partial<Settings>): void => {
+    onPreview(patch)
+    pendingColorRef.current = { ...pendingColorRef.current, ...patch }
+    if (colorTimerRef.current !== null) {
+      window.clearTimeout(colorTimerRef.current)
+    }
+    colorTimerRef.current = window.setTimeout(() => {
+      colorTimerRef.current = null
+      const pending = pendingColorRef.current
+      pendingColorRef.current = {}
+      if (Object.keys(pending).length > 0) onChange(pending)
+    }, 220)
+  }
+
+  useEffect(
+    () => () => {
+      if (colorTimerRef.current !== null) {
+        window.clearTimeout(colorTimerRef.current)
+        colorTimerRef.current = null
+      }
+      const pending = pendingColorRef.current
+      pendingColorRef.current = {}
+      if (Object.keys(pending).length > 0) onChangeRef.current(pending)
+    },
+    []
+  )
+
   const commitCrop = (): void => {
+    if (!naturalReady) return
     onChange({
       orbZoom: cropRef.current.zoom,
       orbX: cropRef.current.x,
@@ -174,6 +230,7 @@ export function SettingsView({
   }
 
   const changeZoom = (zoom: number): void => {
+    if (!naturalReady) return
     setCrop((current) => {
       const limit = panLimit(base, box, zoom)
       const px = offsetToPx({ x: current.x, y: current.y }, box, limit)
@@ -237,11 +294,14 @@ export function SettingsView({
             <input
               className="set-color-input"
               type="color"
-              value={settings.foregroundColor ?? DEFAULT_TEXT}
+              value={
+                settings.foregroundColor ?? DEFAULT_TEXT_BY_SKIN[settings.skin]
+              }
               aria-label="字体色"
               onChange={(event) =>
-                onChange({ foregroundColor: event.target.value })
+                scheduleColor({ foregroundColor: event.target.value })
               }
+              onBlur={flushColors}
             />
             <span className="set-color-value">
               {settings.foregroundColor ?? '默认'}
@@ -255,8 +315,9 @@ export function SettingsView({
               value={settings.accentColor ?? DEFAULT_ACCENT}
               aria-label="主题色"
               onChange={(event) =>
-                onChange({ accentColor: event.target.value })
+                scheduleColor({ accentColor: event.target.value })
               }
+              onBlur={flushColors}
             />
             <span className="set-color-value">
               {settings.accentColor ?? '默认'}
@@ -266,9 +327,14 @@ export function SettingsView({
             className="set-reset"
             type="button"
             disabled={isDefault}
-            onClick={() =>
+            onClick={() => {
+              if (colorTimerRef.current !== null) {
+                window.clearTimeout(colorTimerRef.current)
+                colorTimerRef.current = null
+              }
+              pendingColorRef.current = {}
               onChange({ accentColor: null, foregroundColor: null })
-            }
+            }}
           >
             恢复默认
           </button>
@@ -294,7 +360,7 @@ export function SettingsView({
               className="set-orb-crop"
               ref={stageRef}
               onPointerDown={(event) => {
-                if (event.button !== 0) return
+                if (event.button !== 0 || !naturalReady) return
                 event.preventDefault()
                 event.currentTarget.setPointerCapture(event.pointerId)
                 dragRef.current = {
@@ -328,6 +394,11 @@ export function SettingsView({
               }}
               onPointerCancel={() => {
                 dragRef.current = null
+                setCrop({
+                  zoom: settings.orbZoom,
+                  x: settings.orbX,
+                  y: settings.orbY
+                })
               }}
             >
               <img
@@ -374,6 +445,7 @@ export function SettingsView({
               max="3"
               step="0.05"
               value={crop.zoom}
+              disabled={!naturalReady}
               onChange={(event) => changeZoom(Number(event.target.value))}
               onPointerUp={commitCrop}
               onKeyUp={commitCrop}
@@ -424,6 +496,7 @@ export function SettingsView({
               onChange={(event) => setBadge(event.target.value)}
               onBlur={commitHeader}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
                 if (event.key === 'Enter') event.currentTarget.blur()
               }}
               aria-label="顶部圆形标识文字"
@@ -437,6 +510,7 @@ export function SettingsView({
               onChange={(event) => setTitle(event.target.value)}
               onBlur={commitHeader}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
                 if (event.key === 'Enter') event.currentTarget.blur()
               }}
               aria-label="顶部标题文字"

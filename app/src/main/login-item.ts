@@ -8,7 +8,7 @@
  *
  * - The app never writes this setting at startup; it only reads it. Enabling is
  *   an explicit opt-in from the tray menu.
- * - Packaged builds register `MIKUBOARD.exe` with no extra arguments.
+ * - Packaged builds register `DDLORB.exe` with no extra arguments.
  * - Dev builds register `electron.exe` with the app path, the GPU-off switches
  *   this machine needs, and an explicit user-data directory so the autostarted
  *   dev instance opens the same profile.
@@ -52,12 +52,10 @@ export function loginItemOptions(target: LoginItemTarget): LoginItemOptions {
     args: [
       target.appPath,
       // Keep the dev Run value short: Windows startup handling can be unhappy
-      // with very long command lines, and these two are the switches the
-      // Oray / remote-display machine actually needs. `pnpm start` still uses
-      // the full set for interactive dev.
-      '--disable-gpu',
-      '--no-sandbox',
-      `--mikuboard-user-data=${target.userDataDir}`
+      // with very long command lines. These flags only affect dev; packaged
+      // builds do not pass them.
+      '--disable-gpu', '--no-sandbox',
+      `--ddlorb-user-data=${target.userDataDir}`
     ]
   }
 }

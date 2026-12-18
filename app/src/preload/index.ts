@@ -21,6 +21,35 @@ const tasks = {
     return () => {
       ipcRenderer.removeListener('tasks:changed', listener)
     }
+  },
+  onNotice: (callback: (notice: DataNotice | null) => void): (() => void) => {
+    const listener = (
+      _event: IpcRendererEvent,
+      notice: DataNotice | null
+    ): void => {
+      callback(notice)
+    }
+    ipcRenderer.on('tasks:notice-changed', listener)
+    return () => {
+      ipcRenderer.removeListener('tasks:notice-changed', listener)
+    }
+  },
+  onFlushRequest: (callback: () => void | Promise<void>): (() => void) => {
+    const listener = (): void => {
+      void Promise.resolve()
+        .then(() => callback())
+        .catch(() => {
+          // The main process still gets the done signal and a save error is
+          // surfaced in the UI by the hook itself.
+        })
+        .finally(() => {
+          ipcRenderer.send('tasks:flush-done')
+        })
+    }
+    ipcRenderer.on('tasks:flush-request', listener)
+    return () => {
+      ipcRenderer.removeListener('tasks:flush-request', listener)
+    }
   }
 }
 
@@ -51,7 +80,14 @@ const orb = {
   pick: (): Promise<OrbPickResult> =>
     ipcRenderer.invoke('orb:pick') as Promise<OrbPickResult>,
   reset: (): Promise<Settings> =>
-    ipcRenderer.invoke('orb:reset') as Promise<Settings>
+    ipcRenderer.invoke('orb:reset') as Promise<Settings>,
+  onChanged: (callback: () => void): (() => void) => {
+    const listener = (): void => callback()
+    ipcRenderer.on('orb:changed', listener)
+    return () => {
+      ipcRenderer.removeListener('orb:changed', listener)
+    }
+  }
 }
 
 /**
@@ -98,6 +134,6 @@ const api = {
   }
 }
 
-contextBridge.exposeInMainWorld('mikuboard', api)
+contextBridge.exposeInMainWorld('ddlorb', api)
 
 export type DdlorbApi = typeof api

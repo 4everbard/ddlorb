@@ -8,9 +8,11 @@
  * Example:
  *   https://gist.githubusercontent.com/<user>/<id>/raw/version.json
  *
- * `MIKUBOARD_UPDATE_URL` is an override for local tests; production builds
+ * `DDLORB_UPDATE_URL` is an override for local tests; production builds
  * use the public Gist below.
  */
+import { app } from 'electron'
+
 export const UPDATE_FEED_URL =
-  process.env.MIKUBOARD_UPDATE_URL ??
+  (!app.isPackaged ? process.env.DDLORB_UPDATE_URL : undefined) ??
   'https://gist.githubusercontent.com/4everbard/603067249f6336c51528ddc69dd4bf85/raw/version.json'

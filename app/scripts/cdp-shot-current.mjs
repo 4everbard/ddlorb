@@ -7,7 +7,7 @@
 //
 //   node scripts/cdp-shot-current.mjs
 //
-// The demo orb uses resources/icon.png through the MIKUBOARD_ORB_TEST_FILE
+// The demo orb uses resources/icon.png through the DDLORB_ORB_TEST_FILE
 // hook, so no native file dialog is involved. Writes:
 //   ../screenshots/tasks.png
 //   ../screenshots/ball.png
@@ -83,7 +83,7 @@ const DEMO = `(async () => {
     d.setHours(h, m, 0, 0);
     return d.toISOString();
   };
-  await window.mikuboard.tasks.save({
+  await window.ddlorb.tasks.save({
     tasks: [
       { id: 't1', title: '期末复习', dueAt: at(9, 23, 59), daily: false, manual: 20, completedAt: null },
       { id: 't2', title: '交实验报告', dueAt: at(0, 18, 0), daily: false, manual: 40, completedAt: null },
@@ -118,16 +118,26 @@ function startApp() {
     cwd: root,
     env: {
       ...process.env,
-      MIKUBOARD_USER_DATA: userData,
-      MIKUBOARD_DEBUG_PORT: String(debugPort),
-      MIKUBOARD_ORB_TEST_FILE: join(root, 'resources', 'icon.png')
+      DDLORB_USER_DATA: userData,
+      DDLORB_DEBUG_PORT: String(debugPort),
+      DDLORB_ORB_TEST_FILE: join(root, 'resources', 'icon.png')
     },
     stdio: 'ignore'
   })
 }
 
 function stopApp() {
-  spawnSync('taskkill', ['/IM', 'electron.exe', '/F', '/T'], { stdio: 'ignore' })
+  // Only stop the Electron instance this script started. Its unique debug port
+  // is in the main process command line; a blind `/IM electron.exe` would also
+  // kill every other Electron app the user has open.
+  const script = [
+    "$procs = Get-CimInstance Win32_Process -Filter \"Name = 'electron.exe'\" |",
+    `  Where-Object { $_.CommandLine -like '*--remote-debugging-port=${debugPort}*' }`,
+    'foreach ($p in $procs) { & taskkill.exe /PID $p.ProcessId /T /F | Out-Null }'
+  ].join(' ')
+  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    stdio: 'ignore'
+  })
 }
 
 async function waitFor(page, expression, timeout = 9000) {
@@ -152,7 +162,7 @@ async function shot(page, name, viewport, scroll = 0) {
   })
   if (viewport.panel) {
     await page.evaluate(
-      `window.mikuboard.openPanel(); document.querySelector(".body").scrollTop = ${scroll}; true`
+      `window.ddlorb.openPanel(); document.querySelector(".body").scrollTop = ${scroll}; true`
     )
     await page.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
@@ -215,7 +225,7 @@ async function main() {
 
   // The demo orb on the ball. The theme stays at its default so the progress
   // ring keeps the shipped colour instead of fighting the orb artwork.
-  await panel.evaluate('window.mikuboard.orb.pick(); true')
+  await panel.evaluate('window.ddlorb.orb.pick(); true')
   await waitFor(
     ball,
     'document.querySelector(".orb-art").src.startsWith("data:image/png")'

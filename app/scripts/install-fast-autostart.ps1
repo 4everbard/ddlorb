@@ -1,19 +1,19 @@
 <#
 .SYNOPSIS
-  Rebuild MIKUBOARD fast autostart (per-user scheduled task at logon).
+  Rebuild DDLORB fast autostart (per-user scheduled task at logon).
 
 .DESCRIPTION
-  - writes %APPDATA%\MIKUBOARD\autostart.ps1
+  - writes %APPDATA%\DDLORB\autostart.ps1
   - enables the normal HKCU Run entry (the tray "开机自启" source of truth)
-  - registers the per-user "At log on" task MIKUBOARD-Autostart
+  - registers the per-user "At log on" task DDLORB-Autostart
   - disables the Run entry in StartupApproved so Explorer does not launch a
     slow duplicate; the scheduled task is the fast launcher
   Requires one UAC elevation for the scheduled task.
 
-  Put this file next to MIKUBOARD.exe, or pass -AppPath.
+  Put this file next to DDLORB.exe, or pass -AppPath.
 
 .EXAMPLE
-  .\install-fast-autostart.ps1 -AppPath "D:\mikuboard_L3.0\MIKUBOARD.exe"
+  .\install-fast-autostart.ps1 -AppPath "D:\ddlorb_L3.0\DDLORB.exe"
 
 .EXAMPLE
   .\install-fast-autostart.ps1 -Remove
@@ -22,18 +22,18 @@
 param(
   [Parameter(Position = 0)]
   [string]$AppPath = '',
-  [string]$TaskName = 'MIKUBOARD-Autostart',
+  [string]$TaskName = 'DDLORB-Autostart',
   [switch]$Remove,
   [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
 
-$appDataDir = Join-Path $env:APPDATA 'MIKUBOARD'
+$appDataDir = Join-Path $env:APPDATA 'DDLORB'
 $logFile = Join-Path $appDataDir 'fast-autostart-install.log'
 $helperPath = Join-Path $appDataDir 'autostart.ps1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runName = 'com.mikuboard.app'
+$runName = 'com.ddlorb.app'
 $startupKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 
 function Write-Log([string]$message) {
@@ -53,24 +53,24 @@ function Test-Admin {
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Resolve-MikuboardExe {
+function Resolve-DdlorbExe {
   param([string]$Path)
   $candidates = New-Object System.Collections.Generic.List[string]
   if ($Path) {
     $candidates.Add($Path)
     if (Test-Path -LiteralPath $Path -PathType Container) {
-      $candidates.Add((Join-Path $Path 'MIKUBOARD.exe'))
+      $candidates.Add((Join-Path $Path 'DDLORB.exe'))
     }
   }
-  $candidates.Add((Join-Path $PSScriptRoot 'MIKUBOARD.exe'))
-  $candidates.Add((Join-Path (Split-Path $PSScriptRoot -Parent) 'MIKUBOARD.exe'))
-  $candidates.Add((Join-Path (Get-Location).Path 'MIKUBOARD.exe'))
+  $candidates.Add((Join-Path $PSScriptRoot 'DDLORB.exe'))
+  $candidates.Add((Join-Path (Split-Path $PSScriptRoot -Parent) 'DDLORB.exe'))
+  $candidates.Add((Join-Path (Get-Location).Path 'DDLORB.exe'))
   foreach ($candidate in $candidates) {
     if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
       return (Resolve-Path -LiteralPath $candidate).Path
     }
   }
-  throw 'MIKUBOARD.exe not found. Put this script next to MIKUBOARD.exe, or pass -AppPath "D:\path\MIKUBOARD.exe".'
+  throw 'DDLORB.exe not found. Put this script next to DDLORB.exe, or pass -AppPath "D:\path\DDLORB.exe".'
 }
 
 # Self-elevate once; a logon task needs administrator rights to register.
@@ -91,7 +91,7 @@ if (-not $DryRun -and -not (Test-Admin)) {
 
 try {
   Write-Log 'installer start'
-  Write-Host "MIKUBOARD helper: $helperPath"
+  Write-Host "DDLORB helper: $helperPath"
   Write-Host "Task: $TaskName"
 
   if ($Remove) {
@@ -106,9 +106,9 @@ try {
     exit 0
   }
 
-  $exe = Resolve-MikuboardExe -Path $AppPath
-  if ([IO.Path]::GetFileName($exe) -ine 'MIKUBOARD.exe') {
-    throw "Not MIKUBOARD.exe: $exe"
+  $exe = Resolve-DdlorbExe -Path $AppPath
+  if ([IO.Path]::GetFileName($exe) -ine 'DDLORB.exe') {
+    throw "Not DDLORB.exe: $exe"
   }
   Write-Log "app=$exe"
   Write-Host "App: $exe"
@@ -133,7 +133,7 @@ try {
     Set-Content -LiteralPath $helperPath -Encoding utf8 -Value @'
 $ErrorActionPreference = 'SilentlyContinue'
 
-$logDir = Join-Path $env:APPDATA 'MIKUBOARD'
+$logDir = Join-Path $env:APPDATA 'DDLORB'
 if (-not (Test-Path $logDir)) {
   New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 }
@@ -148,7 +148,7 @@ function Write-Log([string]$message) {
 
 Write-Log 'helper start'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runName = 'com.mikuboard.app'
+$runName = 'com.ddlorb.app'
 $run = Get-ItemProperty -Path $runKey -Name $runName
 if (-not $run) {
   Write-Log 'no autostart entry; nothing to do'
@@ -170,9 +170,9 @@ if (-not (Test-Path $startupKey)) {
 }
 New-ItemProperty -Path $startupKey -Name $runName -PropertyType Binary -Value ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Force | Out-Null
 
-# If Explorer already started MIKUBOARD, do not start a second instance.
-if (Get-Process -Name MIKUBOARD -ErrorAction SilentlyContinue) {
-  Write-Log 'MIKUBOARD already running; skip launch'
+# If Explorer already started DDLORB, do not start a second instance.
+if (Get-Process -Name DDLORB -ErrorAction SilentlyContinue) {
+  Write-Log 'DDLORB already running; skip launch'
   exit 0
 }
 
@@ -209,7 +209,7 @@ Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe)
   Write-Host 'Fast autostart installed.'
   Write-Host "Task: $TaskName (At log on, current user, battery allowed)"
   Write-Host "Autostart log: $(Join-Path $appDataDir 'autostart.log')"
-  Write-Host 'Next logon should start MIKUBOARD in seconds.'
+  Write-Host 'Next logon should start DDLORB in seconds.'
   exit 0
 } catch {
   Write-Log "ERROR: $($_.Exception.Message)"

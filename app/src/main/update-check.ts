@@ -159,30 +159,30 @@ export async function checkUpdateFeed(
       () => controller.abort(),
       options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     )
-    let response: Response
     try {
       const fetchImpl = options.fetchImpl ?? fetch
-      response = await fetchImpl(feedUrl.toString(), {
+      const response = await fetchImpl(feedUrl.toString(), {
         signal: controller.signal,
         headers: { accept: 'application/json' }
       })
+      if (!response.ok) {
+        throw new UpdateFeedError(
+          `更新源请求失败（HTTP ${response.status}）。`
+        )
+      }
+      // Keep the abort timer alive while the response body is read: a server
+      // that sends headers and then stalls must not hang the check forever.
+      const feed = parseUpdateFeed(await response.json())
+      const available = isNewerVersion(feed.version, options.currentVersion)
+      return {
+        ...base,
+        status: available ? 'available' : 'up-to-date',
+        latestVersion: feed.version,
+        downloadUrl: feed.downloadUrl,
+        notes: feed.notes
+      }
     } finally {
       clearTimeout(timer)
-    }
-
-    if (!response.ok) {
-      throw new UpdateFeedError(
-        `更新源请求失败（HTTP ${response.status}）。`
-      )
-    }
-    const feed = parseUpdateFeed(await response.json())
-    const available = isNewerVersion(feed.version, options.currentVersion)
-    return {
-      ...base,
-      status: available ? 'available' : 'up-to-date',
-      latestVersion: feed.version,
-      downloadUrl: feed.downloadUrl,
-      notes: feed.notes
     }
   } catch (error) {
     return {

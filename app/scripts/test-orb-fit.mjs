@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const { coverSize, panLimit, offsetToPx } = require('../.tmp/store-test/renderer/src/orb-fit.js')
+const { normalizeSettings } = require('../.tmp/store-test/shared/settings.js')
 
 /**
  * `object-fit: cover` used to throw the sides of a non-square picture away.
@@ -73,6 +75,40 @@ const close = (a, b) => Math.abs(a - b) < 0.001
   const limit = panLimit(base, box, 1)
   assert.ok(close(offsetToPx({ x: 50, y: 0 }, box, limit).x, 37))
   assert.ok(close(offsetToPx({ x: -50, y: 0 }, box, limit).x, -37))
+}
+
+// 7. A wide picture at high zoom legitimately needs an offset above 1000%.
+//    The persisted value must survive normalization; otherwise the slider
+//    snaps back and the edge becomes unreachable again.
+for (const [width, height, zoom] of [
+  [1200, 150, 3],
+  [3000, 100, 1]
+]) {
+  const base = coverSize({ width, height }, box)
+  const limit = panLimit(base, box, zoom)
+  const wanted = (limit.width / box.width) * 100
+  const saved = normalizeSettings({ orbZoom: zoom, orbX: wanted }).orbX
+  assert.ok(close(saved, wanted), `${width}x${height} zoom ${zoom}: ${saved} != ${wanted}`)
+  const reached = offsetToPx({ x: saved, y: 0 }, box, limit).x
+  assert.ok(close(reached, limit.width), 'the stored percent must reach the edge')
+}
+assert.equal(normalizeSettings({ orbX: 1e15 }).orbX, 1_000_000_000)
+
+// 8. Regression guard for the DOM clip: the img is stretched to cover size, so
+//    it must not apply its own percentage radius. Only the circular parent may
+//    clip it; a percentage radius turned the 3:1 rectangle into an ellipse and
+//    cut chunks out of the top/bottom when panned to an edge.
+{
+  const css = readFileSync(
+    new URL('../src/renderer/src/styles.css', import.meta.url),
+    'utf8'
+  )
+  const rule = /\.orb-art\s*\{([^}]*)\}/.exec(css)
+  assert.ok(rule, '.orb-art rule must exist')
+  assert.ok(
+    !/border-radius\s*:\s*(50%|[0-9.]+%)/.test(rule[1]),
+    '.orb-art must not clip a stretched image with a percentage border radius'
+  )
 }
 
 console.log('orb-fit tests passed')

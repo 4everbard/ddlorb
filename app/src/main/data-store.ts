@@ -41,6 +41,8 @@ export type TaskStore = {
   readonly file: string
   load: () => BoardData
   save: (input: unknown) => BoardData
+  /** Normalise, apply due archive/rolls, then write once. */
+  saveAndArchive: (input: unknown, at?: Date) => BoardData
   archiveDue: (at?: Date) => ArchiveResult
   /** Last storage problem seen while loading, if any. */
   notice: () => DataNotice | null
@@ -64,12 +66,19 @@ export function createTaskStore(
 ): TaskStore {
   const json = createJsonFile(join(directory, 'tasks.json'))
   const file = json.path
+  const backupFile = `${file}.bak`
   const now = options.now ?? (() => new Date())
   let lastNotice: DataNotice | null = null
   let hasLoaded = false
+  // A partially damaged main file must not replace the last fully usable .bak
+  // on the first save after it was detected.
+  let skipNextBackupRotation = false
 
-  const writeAtomic = (data: BoardData): void => {
-    json.write(data)
+  const writeAtomic = (
+    data: BoardData,
+    options: { backup?: boolean } = {}
+  ): void => {
+    json.write(data, options)
   }
 
   const quarantine = (): string | null => json.quarantine()
@@ -78,12 +87,52 @@ export function createTaskStore(
   const writeEmptyBoard = (): BoardData => {
     const data = createEmptyBoard()
     try {
-      writeAtomic(data)
+      // Do not let a freshly-created empty board rotate a possibly usable
+      // backup over itself while recovering from damage.
+      writeAtomic(data, { backup: false })
     } catch {
       // If even the empty board cannot be written, keep the app usable in
       // memory. The next save retries the write.
     }
     return data
+  }
+
+  /** Restore a usable backup after the main file is invalid or missing. */
+  const recoverFromBackup = (
+    missingMain: boolean
+  ): BoardData | null => {
+    const backup = json.readBackup()
+    if (backup.status !== 'ok') return null
+    let board: BoardData
+    try {
+      board = normalizeBoardSections(backup.value).board
+    } catch {
+      return null
+    }
+
+    const quarantined = quarantine()
+    let restoreFailure: string | null = null
+    try {
+      // Keep the backup file itself intact while the recovered board is written
+      // back to the main path.
+      json.write(board, { backup: false })
+    } catch (error) {
+      restoreFailure = String(error)
+    }
+    const reason = missingMain
+      ? '数据文件缺失'
+      : quarantined
+        ? `数据文件无法解析，原文件已隔离到：${quarantined}`
+        : '数据文件无法解析，且原文件无法改名隔离'
+            lastNotice = {
+      kind: 'recovered',
+      path: quarantined,
+      backupPath: backupFile,
+      message: restoreFailure
+        ? `${reason}。已从备份 ${backupFile} 读取数据，但写回主文件失败：${restoreFailure}`
+        : `${reason}。已从备份 ${backupFile} 恢复数据。`
+    }
+    return board
   }
 
   const quarantineAndReset = (): BoardData => {
@@ -103,8 +152,12 @@ export function createTaskStore(
     hasLoaded = true
 
     const result = json.read()
-    if (result.status === 'missing') return writeEmptyBoard()
-    if (result.status === 'invalid') return quarantineAndReset()
+    if (result.status === 'missing') {
+      return recoverFromBackup(true) ?? writeEmptyBoard()
+    }
+    if (result.status === 'invalid') {
+      return recoverFromBackup(false) ?? quarantineAndReset()
+    }
     const parsed = result.value
 
     try {
@@ -118,17 +171,22 @@ export function createTaskStore(
           sections: invalidSections,
           message: `数据文件的部分内容损坏，已跳过：${labels.join(
             '、'
-          )}；其余数据已保留。文件：${file}`
+              )}；其余数据已保留。文件：${file}`
+            }
+            skipNextBackupRotation = true
+      } else {
+        skipNextBackupRotation = false
+        if (lastNotice?.kind === 'sections') {
+          // The file reads cleanly again (the renderer rewrote it after the
+          // user's next edit), so the old warning no longer applies.
+          lastNotice = null
         }
-      } else if (lastNotice?.kind === 'sections') {
-        // The file reads cleanly again (the renderer rewrote it after the
-        // user's next edit), so the old warning no longer applies.
-        lastNotice = null
       }
       return board
     } catch {
-      // Root is neither an object nor a task array: nothing can be recovered.
-      return quarantineAndReset()
+      // Root is neither an object, a task array, nor an envelope with a tasks
+      // key: try the backup before starting from an empty board.
+      return recoverFromBackup(false) ?? quarantineAndReset()
     }
   }
 
@@ -136,7 +194,8 @@ export function createTaskStore(
     // Saving stays strict: a malformed IPC payload must not overwrite the
     // on-disk file with a half-empty board.
     const data = normalizeBoard(input)
-    writeAtomic(data)
+    writeAtomic(data, { backup: !skipNextBackupRotation })
+    skipNextBackupRotation = false
     hasLoaded = true
     lastNotice = null
     return data
@@ -147,13 +206,8 @@ export function createTaskStore(
     return lastNotice
   }
 
-  /**
-   * Runs once at startup and every minute from the main process. It also
-   * stamps legacy KO tasks that predate `completedAt`, rolls daily tasks into
-   * the new day, and archives non-daily KO tasks after their completion day.
-   */
-  const archiveDue = (at = now()): ArchiveResult => {
-    const board = load()
+  /** Pure in-memory archival/roll pass used by both save paths. */
+  const applyArchive = (board: BoardData, at: Date): ArchiveResult => {
     let changed = false
     const stamped = board.tasks.map((task) => {
       if (isDone(task) && !task.completedAt) {
@@ -178,9 +232,7 @@ export function createTaskStore(
     const due = tasks.filter((task) => shouldArchive(task, at))
     if (due.length === 0) {
       if (!changed) return { board, changed: false }
-      const next = { ...board, tasks }
-      writeAtomic(next)
-      return { board: next, changed: true }
+      return { board: { ...board, tasks }, changed: true }
     }
 
     const dueIds = new Set(due.map((task) => task.id))
@@ -189,14 +241,45 @@ export function createTaskStore(
       completedAt: task.completedAt ?? at.toISOString(),
       archivedAt: at.toISOString()
     }))
-    const next: BoardData = {
-      ...board,
-      tasks: tasks.filter((task) => !dueIds.has(task.id)),
-      archived: [...archived, ...board.archived]
+    return {
+      board: {
+        ...board,
+        tasks: tasks.filter((task) => !dueIds.has(task.id)),
+        archived: [...archived, ...board.archived]
+      },
+      changed: true
     }
-    writeAtomic(next)
-    return { board: next, changed: true }
   }
 
-  return { file, load, save, archiveDue, notice }
+  /**
+   * The main process uses this for every edit: normalise the incoming board,
+   * run the same time-based roll/archive pass as `archiveDue`, and write once
+   * instead of save → read → save.
+   */
+  const saveAndArchive = (input: unknown, at = now()): BoardData => {
+    const data = normalizeBoard(input)
+    const next = applyArchive(data, at).board
+    writeAtomic(next, { backup: !skipNextBackupRotation })
+    skipNextBackupRotation = false
+    hasLoaded = true
+    lastNotice = null
+    return next
+  }
+
+  /**
+   * Runs at startup and when the local day changes. It also stamps legacy KO
+   * tasks that predate `completedAt`, rolls daily tasks into the new day, and
+   * archives non-daily KO tasks after their completion day.
+   */
+  const archiveDue = (at = now()): ArchiveResult => {
+    const board = load()
+    const result = applyArchive(board, at)
+    if (result.changed) {
+      writeAtomic(result.board, { backup: !skipNextBackupRotation })
+      skipNextBackupRotation = false
+    }
+    return result
+  }
+
+  return { file, load, save, saveAndArchive, archiveDue, notice }
 }

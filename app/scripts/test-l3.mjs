@@ -13,9 +13,9 @@ const { fitPanelToWorkArea } = require('../.tmp/store-test/shared/panel-fit.js')
 // 1. Packaged builds register the app executable with no extra arguments.
 const packagedTarget = {
   packaged: true,
-  execPath: 'C:\\Apps\\MIKUBOARD\\MIKUBOARD.exe',
-  appPath: 'C:\\Apps\\MIKUBOARD\\resources\\app.asar',
-  userDataDir: 'C:\\Users\\me\\AppData\\Roaming\\MIKUBOARD'
+  execPath: 'C:\\Apps\\DDLORB\\DDLORB.exe',
+  appPath: 'C:\\Apps\\DDLORB\\resources\\app.asar',
+  userDataDir: 'C:\\Users\\me\\AppData\\Roaming\\DDLORB'
 }
 assert.deepEqual(loginItemOptions(packagedTarget), {
   path: packagedTarget.execPath,
@@ -38,7 +38,7 @@ for (const flag of ['--disable-gpu', '--no-sandbox']) {
 }
 assert.ok(
   devOptions.args.includes(
-    `--mikuboard-user-data=${devTarget.userDataDir}`
+    `--ddlorb-user-data=${devTarget.userDataDir}`
   )
 )
 assert.ok(

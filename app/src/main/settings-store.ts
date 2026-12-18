@@ -32,11 +32,28 @@ export function createSettingsStore(directory: string): SettingsStore {
   const load = (): Settings => {
     if (cached) return cached
     const result = json.read()
-    if (result.status === 'ok') {
+    if (result.status === 'ok' && isRecord(result.value)) {
       cached = normalizeSettings(result.value)
       return cached
     }
-    if (result.status === 'invalid') json.quarantine()
+    const mainDamaged = result.status === 'invalid' || result.status === 'ok'
+
+    // A damaged or accidentally deleted main file must not throw away the
+    // previous settings when the backup still holds a usable copy.
+    const backup = json.readBackup()
+    if (backup.status === 'ok' && isRecord(backup.value)) {
+      const recovered = normalizeSettings(backup.value)
+      if (mainDamaged) json.quarantine()
+      try {
+        json.write(recovered, { backup: false })
+      } catch {
+        // Keep the recovered settings in memory; a later save retries the write.
+      }
+      cached = recovered
+      return cached
+    }
+
+    if (mainDamaged) json.quarantine()
     cached = { ...DEFAULT_SETTINGS }
     return cached
   }

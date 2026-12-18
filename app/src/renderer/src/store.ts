@@ -1,39 +1,30 @@
 import {
-  createEmptyBoard,
   normalizeBoard,
   type BoardData
 } from '../../shared/tasks'
 
 export * from '../../shared/tasks'
 
-type TasksBridge = NonNullable<NonNullable<Window['mikuboard']>['tasks']>
+type TasksBridge = NonNullable<NonNullable<Window['ddlorb']>['tasks']>
 
-const bridge = (): TasksBridge | undefined => window.mikuboard?.tasks
+const bridge = (): TasksBridge | undefined => window.ddlorb?.tasks
 
 /**
  * The renderer never owns data: the main process holds the JSON file and the
- * preload bridge is the only way to read or write it. If the bridge is missing
- * the window is broken (or opened outside Electron), so show an empty board
- * instead of inventing a second storage location.
+ * preload bridge is the only way to read or write it. A missing bridge or a
+ * rejected read is an error, never an empty board: pretending the library is
+ * empty invites the user's next edit to overwrite real data.
  */
 export async function fetchBoard(): Promise<BoardData> {
   const api = bridge()
-  if (!api) return createEmptyBoard()
-
-  try {
-    return normalizeBoard(await api.get())
-  } catch (error) {
-    console.error('[ddlorb] tasks:get failed', error)
-    // Do not write the fallback back to the main store: show something
-    // usable while leaving the on-disk file untouched.
-    return createEmptyBoard()
-  }
+  if (!api) throw new Error('DDLORB preload bridge is unavailable')
+  return normalizeBoard(await api.get())
 }
 
 export async function saveBoard(data: BoardData): Promise<BoardData> {
   const normalized = normalizeBoard(data)
   const api = bridge()
-  if (!api) return normalized
+  if (!api) throw new Error('DDLORB preload bridge is unavailable')
   return normalizeBoard(await api.save(normalized))
 }
 

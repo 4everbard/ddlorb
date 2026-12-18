@@ -28,7 +28,7 @@ const {
   weeklyDueIso
 } = require('../.tmp/store-test/shared/tasks.js')
 
-const directory = mkdtempSync(join(tmpdir(), 'mikuboard-store-'))
+const directory = mkdtempSync(join(tmpdir(), 'ddlorb-store-'))
 const store = createTaskStore(directory)
 const list = () => readdirSync(directory)
 
@@ -175,8 +175,8 @@ try {
   assert.equal(mixed.tasks[0].title, '仅剩一条')
   assert.equal(store.notice(), null, 'a readable section clears the warning')
 
-  // 3. Only an unparseable whole file is quarantined; the panel is told where
-  //    it went, and the replacement is empty rather than demo data.
+  // 3. An unparseable main file is quarantined and the valid .bak is restored.
+  //    The panel is told where the damaged file went.
   writeFileSync(store.file, '{ this is not json', 'utf8')
   const recovered = store.load()
   assert.equal(recovered.tasks.length, 0)
@@ -185,8 +185,9 @@ try {
   )
   assert.ok(corruptName, 'corrupt file should be renamed, not deleted')
   const quarantineNotice = store.notice()
-  assert.equal(quarantineNotice?.kind, 'quarantined')
+  assert.equal(quarantineNotice?.kind, 'recovered')
   assert.equal(quarantineNotice.path, join(directory, corruptName))
+  assert.equal(quarantineNotice.backupPath, `${store.file}.bak`)
   assert.ok(
     quarantineNotice.message.includes(corruptName),
     'the notice must name the quarantined file'
@@ -546,9 +547,12 @@ try {
   // there. The renderer clamps it to the real pan limit; saving must not zero it.
   assert.equal(settings.save({ orbImage: 'orb.png', orbZoom: 1, orbX: 100 }).orbX, 100)
   assert.equal(settings.save({ orbZoom: 1, orbX: -100, orbY: 60 }).orbY, 60)
-  // Still a numeric sanity bound.
-  assert.equal(settings.save({ orbZoom: 3, orbX: 99999 }).orbX, 1000)
-  assert.equal(settings.save({ orbZoom: 3, orbY: -99999 }).orbY, -1000)
+  // Large offsets produced by wide pictures are legitimate; only absurd
+  // numbers hit the numeric sanity ceiling.
+  assert.equal(settings.save({ orbZoom: 3, orbX: 99999 }).orbX, 99999)
+  assert.equal(settings.save({ orbZoom: 3, orbY: -99999 }).orbY, -99999)
+  assert.equal(settings.save({ orbX: 1e15 }).orbX, 1_000_000_000)
+  assert.equal(settings.save({ orbX: -1e15 }).orbX, -1_000_000_000)
   // Zoom itself stays 1..3.
   assert.equal(settings.save({ orbZoom: 10 }).orbZoom, 3)
   assert.equal(settings.save({ orbZoom: 0 }).orbZoom, 1)
@@ -606,13 +610,13 @@ try {
 
   assert.equal(settings.save({ orbZoom: 1.05 }).orbZoom, 1.05)
 
-  // Offsets are only sanity-bounded here (±1000); orb-fit.ts applies the real
-  // pan limit, because only the renderer knows the picture's aspect ratio.
+  // orb-fit.ts applies the real pan limit; the store keeps legits percents.
   const clampedCrop = settings.save({ orbZoom: 9, orbX: 999, orbY: -999 })
   assert.equal(clampedCrop.orbZoom, 3)
   assert.equal(clampedCrop.orbX, 999)
   assert.equal(clampedCrop.orbY, -999)
-  assert.equal(settings.save({ orbX: 5000 }).orbX, 1000)
+  assert.equal(settings.save({ orbX: 5000 }).orbX, 5000)
+  assert.equal(settings.save({ orbX: 1150 }).orbX, 1150)
 
   // v0.2.1: the floating ball remembers where it was dropped. Negative
   // coordinates are valid (a monitor left of the primary one).
@@ -649,10 +653,13 @@ try {
   writeFileSync(settings.file, '{ broken json', 'utf8')
   const fresh = createSettingsStore(directory)
   const recoveredSettings = fresh.load()
-  assert.deepEqual(recoveredSettings, defaults)
+  const expectedBackup = JSON.parse(
+    readFileSync(`${settings.file}.bak`, 'utf8')
+  )
+  assert.deepEqual(recoveredSettings, expectedBackup)
   assert.ok(
     list().some((name) => name.startsWith('settings.json.corrupt-')),
-    'corrupt settings should be quarantined'
+    'corrupt settings should be quarantined but recovered from .bak'
   )
 
   // A v0.2.0 file from before 9a still loads: fontScale ignored, colours kept.
@@ -664,6 +671,175 @@ try {
   const legacySettings = createSettingsStore(directory).load()
   assert.equal('fontScale' in legacySettings, false)
   assert.equal(legacySettings.accentColor, '#ff9f1a')
+
+  // 10. Backup recovery end-to-end: restore usable data, never rotate a
+  //     corrupt main into a good backup, and only reset when both copies fail.
+  {
+    const recoveryDir = mkdtempSync(join(tmpdir(), 'ddlorb-recovery-'))
+    const board = (title) => ({
+      tasks: [{ id: 'keep', title, manual: 0, daily: false }],
+      archived: [],
+      notes: [],
+      annotations: []
+    })
+    try {
+      const first = createTaskStore(recoveryDir)
+      first.load()
+      first.save(board('first-good'))
+      first.save(board('second-good'))
+      assert.equal(
+        JSON.parse(readFileSync(`${first.file}.bak`, 'utf8')).tasks[0].title,
+        'first-good'
+      )
+
+      writeFileSync(first.file, '{ broken', 'utf8')
+      const fresh = createTaskStore(recoveryDir)
+      const recoveredBoard = fresh.load()
+      assert.equal(recoveredBoard.tasks[0].title, 'first-good')
+      assert.equal(fresh.notice()?.kind, 'recovered')
+      assert.ok(existsSync(fresh.notice().path))
+      assert.equal(
+        JSON.parse(readFileSync(first.file, 'utf8')).tasks[0].title,
+        'first-good',
+        'recovered data is written back to the main file'
+      )
+      assert.equal(
+        JSON.parse(readFileSync(`${first.file}.bak`, 'utf8')).tasks[0].title,
+        'first-good',
+        'the backup itself survives recovery'
+      )
+
+      first.save(board('third-good'))
+      assert.equal(
+        JSON.parse(readFileSync(`${first.file}.bak`, 'utf8')).tasks[0].title,
+        'first-good'
+      )
+      assert.equal(
+        JSON.parse(readFileSync(first.file, 'utf8')).tasks[0].title,
+        'third-good'
+      )
+
+      // A save before any load() still must not rotate invalid JSON into .bak.
+      writeFileSync(first.file, 'not-json-at-all', 'utf8')
+      first.save(board('fourth-good'))
+      assert.equal(
+        JSON.parse(readFileSync(`${first.file}.bak`, 'utf8')).tasks[0].title,
+        'first-good'
+      )
+      assert.equal(
+        JSON.parse(readFileSync(first.file, 'utf8')).tasks[0].title,
+        'fourth-good'
+      )
+
+      // An accidentally deleted main file is also restored from .bak.
+      first.save(board('fifth-good'))
+      rmSync(first.file, { force: true })
+      const afterDeleteStore = createTaskStore(recoveryDir)
+      const afterDelete = afterDeleteStore.load()
+      assert.equal(afterDelete.tasks[0].title, 'fourth-good')
+      assert.equal(afterDeleteStore.notice()?.kind, 'recovered')
+
+      // JSON-valid but structurally invalid roots also fall back to the backup.
+      writeFileSync(first.file, '{}', 'utf8')
+      const afterEmptyObject = createTaskStore(recoveryDir)
+      assert.equal(afterEmptyObject.load().tasks[0].title, 'fourth-good')
+      assert.equal(afterEmptyObject.notice()?.kind, 'recovered')
+
+      // A partially damaged main (one bad section) keeps its usable sections,
+      // and the first save after that must not rotate the damaged main into
+      // the last fully good backup.
+      const sectionDir = mkdtempSync(join(tmpdir(), 'ddlorb-sections-'))
+      try {
+        const sectionStore = createTaskStore(sectionDir)
+        sectionStore.load()
+        sectionStore.save({ ...board('good-v1'), notes: [] })
+        sectionStore.save({ ...board('good-v2'), notes: [] })
+        assert.equal(
+          JSON.parse(readFileSync(`${sectionStore.file}.bak`, 'utf8')).tasks[0].title,
+          'good-v1'
+        )
+        writeFileSync(
+          sectionStore.file,
+          JSON.stringify({ tasks: 'not-an-array', archived: [], notes: [], annotations: [] }),
+          'utf8'
+        )
+        const partial = sectionStore.load()
+        assert.equal(partial.tasks.length, 0)
+        assert.equal(sectionStore.notice()?.kind, 'sections')
+        sectionStore.save({ ...board('after-damage'), notes: [] })
+        assert.equal(
+          JSON.parse(readFileSync(`${sectionStore.file}.bak`, 'utf8')).tasks[0].title,
+          'good-v1',
+          'the good backup survives the first save after partial damage'
+        )
+        assert.equal(
+          JSON.parse(readFileSync(sectionStore.file, 'utf8')).tasks[0].title,
+          'after-damage'
+        )
+      } finally {
+        rmSync(sectionDir, { recursive: true, force: true })
+      }
+
+      // Both copies unusable: quarantine the main file and start empty.
+      const brokenDir = mkdtempSync(join(tmpdir(), 'ddlorb-broken-'))
+      try {
+        const broken = createTaskStore(brokenDir)
+        broken.load()
+        broken.save(board('only-good'))
+        broken.save(board('second'))
+        writeFileSync(broken.file, 'not json', 'utf8')
+        writeFileSync(`${broken.file}.bak`, 'also not json', 'utf8')
+        const afterBoth = createTaskStore(brokenDir)
+        assert.equal(afterBoth.load().tasks.length, 0)
+        assert.equal(afterBoth.notice()?.kind, 'quarantined')
+        assert.ok(afterBoth.notice()?.path)
+      } finally {
+        rmSync(brokenDir, { recursive: true, force: true })
+      }
+
+      // `{}` is not a valid board envelope and must not silently become an
+      // empty board.
+      const emptyObjectDir = mkdtempSync(join(tmpdir(), 'ddlorb-emptyobj-'))
+      try {
+        const emptyObj = createTaskStore(emptyObjectDir)
+        emptyObj.load()
+        writeFileSync(emptyObj.file, '{}', 'utf8')
+        const reloaded = createTaskStore(emptyObjectDir)
+        assert.equal(reloaded.load().tasks.length, 0)
+        assert.equal(reloaded.notice()?.kind, 'quarantined')
+      } finally {
+        rmSync(emptyObjectDir, { recursive: true, force: true })
+      }
+    } finally {
+      rmSync(recoveryDir, { recursive: true, force: true })
+    }
+  }
+
+  // 11. Settings whose JSON parses but is not an object (null / array) are
+  //     treated as damaged too, so a valid backup is restored.
+  {
+    const settingsDir = mkdtempSync(join(tmpdir(), 'ddlorb-settings-recover-'))
+    try {
+      const settingsStore = createSettingsStore(settingsDir)
+      settingsStore.save({ skin: 'paper', accentColor: '#112233' })
+      settingsStore.save({ skin: 'mist', accentColor: '#445566' })
+      writeFileSync(settingsStore.file, 'null', 'utf8')
+      const recoveredStore = createSettingsStore(settingsDir)
+      const recovered = recoveredStore.load()
+      assert.equal(recovered.skin, 'paper')
+      assert.equal(recovered.accentColor, '#112233')
+      assert.ok(
+        readdirSync(settingsDir).some((name) =>
+          name.startsWith('settings.json.corrupt-')
+        )
+      )
+      writeFileSync(recoveredStore.file, '{}', 'utf8')
+      // An object is schema-normalized (not treated as corrupt).
+      assert.equal(createSettingsStore(settingsDir).load().skin, 'night')
+    } finally {
+      rmSync(settingsDir, { recursive: true, force: true })
+    }
+  }
 
   console.log('data-store tests passed')
 } finally {

@@ -13,6 +13,17 @@ const debugPort = 9412
 const endpoint = `http://127.0.0.1:${debugPort}`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+function stopApp() {
+  const script = [
+    "$procs = Get-CimInstance Win32_Process -Filter \"Name = 'electron.exe'\" |",
+    `  Where-Object { $_.CommandLine -like '*--remote-debugging-port=${debugPort}*' }`,
+    'foreach ($p in $procs) { & taskkill.exe /PID $p.ProcessId /T /F | Out-Null }'
+  ].join(' ')
+  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    stdio: 'ignore'
+  })
+}
+
 class Page {
   constructor(wsUrl) {
     this.wsUrl = wsUrl
@@ -77,8 +88,8 @@ spawnSync('node', ['scripts/start-electron.mjs'], {
   cwd: root,
   env: {
     ...process.env,
-    MIKUBOARD_USER_DATA: userData,
-    MIKUBOARD_DEBUG_PORT: String(debugPort)
+    DDLORB_USER_DATA: userData,
+    DDLORB_DEBUG_PORT: String(debugPort)
   },
   stdio: 'ignore'
 })
@@ -95,7 +106,7 @@ for (let i = 0; i < 60; i++) {
   await sleep(250)
 }
 if (!panelTarget) {
-  spawnSync('taskkill', ['/IM', 'electron.exe', '/F', '/T'], { stdio: 'ignore' })
+  stopApp()
   throw new Error('panel target not found')
 }
 
@@ -111,7 +122,7 @@ await sleep(600)
 
 // One task at the top of the list: its repeat menu opens upward and used to be
 // clipped by the list's own scroll box.
-await page.evaluate(`window.mikuboard.tasks.save({
+await page.evaluate(`window.ddlorb.tasks.save({
   tasks: [
     { id: 't1', title: 'PPL 3', dueAt: new Date(Date.now() + 8 * 864e5).toISOString(),
       daily: false, weeklyDay: null, manual: 20, completedAt: null, pinned: false }
@@ -156,5 +167,5 @@ writeFileSync(
 console.log('wrote .tmp/skin-shots/repeat-menu.png')
 
 page.close()
-spawnSync('taskkill', ['/IM', 'electron.exe', '/F', '/T'], { stdio: 'ignore' })
+stopApp()
 process.exit(0)

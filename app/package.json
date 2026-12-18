@@ -1,6 +1,6 @@
 {
-  "name": "mikuboard",
-  "version": "0.2.2",
+  "name": "ddlorb",
+  "version": "0.2.3-trial.1",
   "private": true,
   "description": "DDLORB — a task orb at the edge of your desktop",
   "author": "DDLORB",
@@ -21,10 +21,6 @@
     "test:orb": "tsc -p tsconfig.store-test.json && node scripts/test-orb-fit.mjs",
     "dist": "electron-vite build && electron-builder --win zip"
   },
-  "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
   "devDependencies": {
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
@@ -33,6 +29,8 @@
     "electron": "44.9.0",
     "electron-builder": "26.15.3",
     "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "5.9.3",
     "vite": "8.3.4"
   },
@@ -52,6 +50,12 @@
     },
     "files": [
       "out/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      }
     ],
     "extraResources": [
       {

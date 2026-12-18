@@ -9,12 +9,14 @@ export {}
 
 declare global {
   interface Window {
-    mikuboard?: {
+    ddlorb?: {
       tasks?: {
         get: () => Promise<BoardData>
         getNotice: () => Promise<DataNotice | null>
         save: (data: BoardData) => Promise<BoardData>
         onChanged: (callback: (data: BoardData) => void) => () => void
+        onNotice: (callback: (notice: DataNotice | null) => void) => () => void
+        onFlushRequest: (callback: () => void | Promise<void>) => () => void
       }
       app?: {
         getStatus: () => Promise<AppStatus>
@@ -32,6 +34,7 @@ declare global {
         get: () => Promise<string | null>
         pick: () => Promise<OrbPickResult>
         reset: () => Promise<Settings>
+        onChanged: (callback: () => void) => () => void
       }
       setBallIgnore: (ignore: boolean) => void
       openPanel: () => void

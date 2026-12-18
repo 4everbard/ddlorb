@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'SilentlyContinue'
 
-$logDir = Join-Path $env:APPDATA 'MIKUBOARD'
+$logDir = Join-Path $env:APPDATA 'DDLORB'
 if (-not (Test-Path $logDir)) {
   New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 }
@@ -15,7 +15,7 @@ function Write-Log([string]$message) {
 
 Write-Log 'helper start'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runName = 'com.mikuboard.app'
+$runName = 'com.ddlorb.app'
 $run = Get-ItemProperty -Path $runKey -Name $runName
 if (-not $run) {
   Write-Log 'no autostart entry; nothing to do'
@@ -37,9 +37,9 @@ if (-not (Test-Path $startupKey)) {
 }
 New-ItemProperty -Path $startupKey -Name $runName -PropertyType Binary -Value ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Force | Out-Null
 
-# If Explorer already started MIKUBOARD, do not start a second instance.
-if (Get-Process -Name MIKUBOARD -ErrorAction SilentlyContinue) {
-  Write-Log 'MIKUBOARD already running; skip launch'
+# If Explorer already started DDLORB, do not start a second instance.
+if (Get-Process -Name DDLORB -ErrorAction SilentlyContinue) {
+  Write-Log 'DDLORB already running; skip launch'
   exit 0
 }
 

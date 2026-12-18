@@ -33,13 +33,14 @@ export function Ball() {
   // The orb picture is laid out at its cover size and then translated, so the
   // natural size and the circle size drive the crop (see orb-fit.ts).
   useEffect(() => {
+    setNatural({ width: 0, height: 0 })
     if (!orbUrl) {
-      setNatural({ width: 0, height: 0 })
       return
     }
     const image = new Image()
     image.onload = () =>
       setNatural({ width: image.naturalWidth, height: image.naturalHeight })
+    image.onerror = () => setNatural({ width: 0, height: 0 })
     image.src = orbUrl
   }, [orbUrl])
 
@@ -59,8 +60,8 @@ export function Ball() {
   // The ball window follows the same accent / text colours and orb image as
   // the panel, refreshed whenever the main process broadcasts a settings save.
   useEffect(() => {
-    const settingsApi = window.mikuboard?.settings
-    const orbApi = window.mikuboard?.orb
+    const settingsApi = window.ddlorb?.settings
+    const orbApi = window.ddlorb?.orb
     let alive = true
     const refreshOrb = (): void => {
       void orbApi
@@ -92,11 +93,15 @@ export function Ball() {
       applyTheme(next.accentColor, next.foregroundColor, next.skin)
       setOrbCrop({ zoom: next.orbZoom, x: next.orbX, y: next.orbY })
       setOrbRing(next.orbRing)
-      refreshOrb()
     })
+    // A new file can reuse the same orb.* name, so the image refresh has its
+    // own signal instead of riding on every settings broadcast (colour,
+    // position and display changes used to re-read up to 8 MB each time).
+    const unsubscribeOrb = orbApi?.onChanged?.(() => refreshOrb())
     return () => {
       alive = false
       unsubscribe?.()
+      unsubscribeOrb?.()
     }
   }, [])
   const summary = useMemo(
@@ -116,7 +121,7 @@ export function Ball() {
     } catch {
       // Capture is a convenience; the main process tracks the cursor itself.
     }
-    window.mikuboard?.dragStart()
+    window.ddlorb?.dragStart()
   }
 
   const finishDrag = (
@@ -136,7 +141,7 @@ export function Ball() {
   const endDrag = (openPanelIfClick: boolean): void => {
     if (!dragRef.current) return
     dragRef.current = null
-    const api = window.mikuboard
+    const api = window.ddlorb
     if (!api?.dragEnd) return
     void api
       .dragEnd()

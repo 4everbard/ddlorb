@@ -15,7 +15,7 @@ export type Settings = {
   orbImage: string | null
   /** Extra zoom over the circle-filling cover crop (1 = fill). */
   orbZoom: number
-  /** Pan offsets in percent of the circle box; limited by the zoom level. */
+  /** Pan offsets in percent of the circle box; real pan limit is in orb-fit.ts. */
   orbX: number
   orbY: number
   /** Draw the rotating progress ring around the floating orb. */
@@ -115,11 +115,11 @@ export function normalizeSettings(input: unknown): Settings {
       : null
   const orbZoom = clampNumber(input.orbZoom, 1, 3, 1)
   // The renderer owns the real pan limit (orb-fit.ts panLimit): it is the only
-  // side that knows the picture's aspect ratio. This is just a sanity bound so
-  // a garbled settings.json cannot carry absurd numbers. The old formula
-  // (orbZoom - 1) * 50 assumed a square picture that exactly fills the circle
-  // at zoom 1, which is wrong for every non-square upload.
-  const maxOffset = 1000
+  // side that knows the picture's aspect ratio. Offsets are percent of the
+  // circle box, so an 8:1 picture at 3x zoom legitimately needs 1150%. Keep
+  // this ceiling so high that no decodable image can hit it, while still
+  // keeping a garbled settings file in a safe numeric range.
+  const maxOffset = 1_000_000_000
   return {
     skin: cleanSkin(input.skin),
     accentColor: cleanColor(input.accentColor),

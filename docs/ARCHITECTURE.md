@@ -33,7 +33,7 @@
 ## 数据流
 
 ```
-用户操作 → 渲染层算出新 BoardData → window.api.tasks.save(board)
+用户操作 → 渲染层算出新 BoardData → window.ddlorb.tasks.save(board)
         → IPC 'tasks:save' → 主进程 TaskStore.save()
         → JSON 原子写（tmp + rename）+ .bak
         → 广播 'tasks:changed' → 两个窗口各自 reload
@@ -88,8 +88,8 @@ Annotation = { id, date, text }        // date 是本地日期键 'YYYY-MM-DD'
 
 | 策略   | 做法                                              |
 | ---- | ----------------------------------------------- |
-| 原子写  | 先写 `.tmp`，再 `rename` 覆盖，断电不会写坏主体                |
-| 备份   | 每次写入前保留一份 `.bak`                                |
+| 原子写  | 先写 `.tmp` 并 `fsync`，再 `rename` 覆盖                  |
+| 备份   | 旧主文件能解析时才原子轮转为 `.bak`；主文件损坏/缺失时自动从 `.bak` 恢复 |
 | 按段容错 | 某个数组段坏了只回退那一段，其它段照读                             |
 | 整份损坏 | 只有解析不了才隔离成 `tasks.json.corrupt-<时间戳>`，并在界面上告知路径 |
 

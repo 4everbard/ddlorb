@@ -105,6 +105,9 @@ function NoteCard({
 
   useEffect(() => {
     if (!editing) return
+    // Every new edit session starts with a clean cancel guard. Otherwise one
+    // Escape leaves the next session's first blur silently discarded.
+    skipBlurRef.current = false
     setDraft(note.text)
     const el = textRef.current
     if (!el) return
@@ -250,6 +253,7 @@ function NoteCard({
           aria-label="笔记内容"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
             if (event.key !== 'Escape') return
             // Cancel the edit without writing it back, and without letting the
             // panel's Escape handler close the whole window.

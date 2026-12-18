@@ -118,6 +118,8 @@ function Panel() {
     notes,
     annotations,
     ready,
+    error: taskError,
+    retry: retryTasks,
     setTasks,
     setArchived,
     setNotes,
@@ -128,7 +130,7 @@ function Panel() {
   const [tab, setTab] = useState<TabKey>('tasks')
   const [multiSelect, setMultiSelect] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [openIds, setOpenIds] = useState<string[]>(['t1'])
+  const [openIds, setOpenIds] = useState<string[]>([])
   const [title, setTitle] = useState('')
   const [customDueDate, setCustomDueDate] = useState('')
   const [customDueTime, setCustomDueTime] = useState('')
@@ -155,6 +157,7 @@ function Panel() {
   const [orbBusy, setOrbBusy] = useState(false)
   const [linkPanelOpen, setLinkPanelOpen] = useState(false)
   const [dataNotice, setDataNotice] = useState<DataNotice | null>(null)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
   const addRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<{ id: string; rect: DOMRect } | null>(null)
   const confirmOpenRef = useRef(false)
@@ -217,13 +220,13 @@ function Panel() {
         // listener; closing only the menu must not also close the panel.
         if (
           document.querySelector(
-            '.date-menu, .time-menu, .repeat-menu, .note-task-menu'
+            '.date-menu, .time-menu, .repeat-menu, .note-task-menu, .cal-month-picker, .cal-add'
           )
         ) {
           return
         }
         if (typing) return
-        window.mikuboard?.closePanel()
+        window.ddlorb?.closePanel()
         return
       }
       if (
@@ -244,10 +247,12 @@ function Panel() {
   }, [])
 
   // Storage warnings from the main process: a quarantined file or a skipped
-  // section is surfaced here instead of silently reseeding.
+  // section is surfaced here instead of silently reseeding. Broadcasts also
+  // cover damage detected by the background archive timer.
   useEffect(() => {
     let alive = true
-    void window.mikuboard?.tasks
+    const api = window.ddlorb?.tasks
+    void api
       ?.getNotice()
       .then((notice) => {
         if (alive) setDataNotice(notice)
@@ -255,14 +260,18 @@ function Panel() {
       .catch(() => {
         // A missing notice must not block the panel.
       })
+    const unsubscribe = api?.onNotice?.((notice) => {
+      if (alive) setDataNotice(notice)
+    })
     return () => {
       alive = false
+      unsubscribe?.()
     }
   }, [])
 
   // Font scale lives in settings.json; the panel only maps it to a CSS var.
   useEffect(() => {
-    const api = window.mikuboard?.settings
+    const api = window.ddlorb?.settings
     if (!api) return
     let alive = true
     void api
@@ -281,7 +290,7 @@ function Panel() {
   // The version comes from the main process so a release bump needs no code edit.
   useEffect(() => {
     let alive = true
-    void window.mikuboard?.app
+    void window.ddlorb?.app
       ?.getStatus()
       .then((status) => {
         if (alive) setAppVersion(status.version)
@@ -301,7 +310,7 @@ function Panel() {
 
   // The preview follows the same data URL the ball window renders.
   useEffect(() => {
-    const api = window.mikuboard?.orb
+    const api = window.ddlorb?.orb
     if (!api) return
     let alive = true
     void api
@@ -320,7 +329,7 @@ function Panel() {
   // Settings can change in another window (a picked orb, a tray action); keep
   // this panel in sync with the main process broadcast.
   useEffect(() => {
-    const api = window.mikuboard?.settings
+    const api = window.ddlorb?.settings
     if (!api?.onChanged) return
     return api.onChanged((next) => setSettings(next))
   }, [])
@@ -328,11 +337,13 @@ function Panel() {
   // A deleted task leaves no chip for its filter; fall back to "全部".
   useEffect(() => {
     if (noteFilter.kind !== 'task') return
-    const exists =
-      tasks.some((task) => task.id === noteFilter.taskId) ||
-      archived.some((task) => task.id === noteFilter.taskId)
+    const exists = tasks.some(
+      (task) =>
+        task.id === noteFilter.taskId &&
+        notes.some((note) => note.taskIds.includes(task.id))
+    )
     if (!exists) setNoteFilter({ kind: 'all' })
-  }, [archived, noteFilter, tasks])
+  }, [notes, noteFilter, tasks])
 
   // Same for the quick-add links: deleting a task drops its preselection.
   useEffect(() => {
@@ -380,6 +391,10 @@ function Panel() {
       const from = current.findIndex((task) => task.id === draggedId)
       const to = current.findIndex((task) => task.id === targetId)
       if (from < 0 || to < 0 || from === to) return current
+      // Pinned tasks are always rendered as their own group above the rest.
+      // Cross-group index arithmetic would move an item to an unexpected
+      // place (or nowhere); reordering is only meaningful inside one group.
+      if (current[from].pinned !== current[to].pinned) return current
       const next = [...current]
       const [item] = next.splice(from, 1)
       let insert = next.findIndex((task) => task.id === targetId)
@@ -437,7 +452,7 @@ function Panel() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [sortDrag, tasks])
+  }, [sortDrag])
 
   const toggleTask = (task: Task): void => {
     const done = isDone(task)
@@ -489,7 +504,7 @@ function Panel() {
     event: ReactPointerEvent<HTMLDivElement>,
     task: Task
   ): void => {
-    if (multiSelect) return
+    if (multiSelect || event.button !== 0) return
     event.preventDefault()
     const rect = event.currentTarget.getBoundingClientRect()
     dragRef.current = { id: task.id, rect }
@@ -523,13 +538,15 @@ function Panel() {
 
   const addTask = (event: FormEvent): void => {
     event.preventDefault()
+    if (!ready) return
     const trimmed = title.trim()
     if (!trimmed) return
 
     const weekly = weeklyDay !== null
+    const chosenDue = fromDateAndTimeLocal(customDueDate, customDueTime)
     const dueAt = weekly
-      ? weeklyDueIso(weeklyDay, now)
-      : fromDateAndTimeLocal(customDueDate, customDueTime)
+      ? (chosenDue ?? weeklyDueIso(weeklyDay, now))
+      : chosenDue
 
     setTasks((current) => [
       {
@@ -614,6 +631,7 @@ function Panel() {
     )
     setLinkPanelOpen(false)
     setSelectedIds([])
+    setMultiSelect(false)
   }
 
   /** Multi-select → start a new note with those tasks pre-linked. */
@@ -665,6 +683,7 @@ function Panel() {
 
   /** Bottom quick-add: one line, Enter saves, empty input is a no-op. */
   const createNoteFromDraft = (): void => {
+    if (!ready) return
     const text = noteDraft.trim()
     if (!text) return
     const id = uid()
@@ -775,15 +794,27 @@ function Panel() {
   /** Optimistic: the CSS var updates first, the disk write follows. */
   const changeSettings = (patch: Partial<Settings>): void => {
     setSettings((current) => ({ ...current, ...patch }))
-    const api = window.mikuboard?.settings
+    const api = window.ddlorb?.settings
     if (!api) return
-    void api.save(patch).then(setSettings).catch((reason) => {
-      console.error('[ddlorb] settings:save failed', reason)
-    })
+    void api
+      .save(patch)
+      .then((saved) => {
+        setSettings(saved)
+        setSettingsError(null)
+      })
+      .catch((reason) => {
+        console.error('[ddlorb] settings:save failed', reason)
+        setSettingsError(`设置保存失败：${String(reason)}`)
+      })
+  }
+
+  /** Local-only preview while a colour picker is still being dragged. */
+  const previewSettings = (patch: Partial<Settings>): void => {
+    setSettings((current) => ({ ...current, ...patch }))
   }
 
   const pickOrb = async (): Promise<void> => {
-    const api = window.mikuboard?.orb
+    const api = window.ddlorb?.orb
     if (!api) return
     setOrbBusy(true)
     setOrbMessage(null)
@@ -810,7 +841,7 @@ function Panel() {
   }
 
   const resetOrb = async (): Promise<void> => {
-    const api = window.mikuboard?.orb
+    const api = window.ddlorb?.orb
     if (!api) return
     setOrbBusy(true)
     try {
@@ -897,7 +928,7 @@ function Panel() {
           </div>
           <button
             className="close"
-            onClick={() => window.mikuboard?.closePanel()}
+            onClick={() => window.ddlorb?.closePanel()}
             aria-label="关闭面板"
             title="关闭"
           >
@@ -916,6 +947,33 @@ function Panel() {
               onClick={() => setDataNotice(null)}
             >
               ×
+            </button>
+          </div>
+        )}
+        {taskError && (
+          <div className="data-notice data-error" role="alert">
+            <span className="data-notice-text">{taskError}</span>
+            <button
+              className="data-notice-retry"
+              type="button"
+              onClick={retryTasks}
+            >
+              重试
+            </button>
+          </div>
+        )}
+        {settingsError && (
+          <div className="data-notice data-error" role="alert">
+            <span className="data-notice-text">{settingsError}</span>
+            <button
+              className="data-notice-retry"
+              type="button"
+              onClick={() => {
+                setSettingsError(null)
+                changeSettings(settings)
+              }}
+            >
+              重试
             </button>
           </div>
         )}
@@ -1075,6 +1133,7 @@ function Panel() {
                             commitTaskTitle(task.id)
                           }}
                           onKeyDown={(event) => {
+                            if (event.nativeEvent.isComposing) return
                             if (event.key === 'Enter') {
                               event.preventDefault()
                               commitTaskTitle(task.id)
@@ -1170,7 +1229,12 @@ function Panel() {
                               ...current,
                               daily: choice.kind === 'daily',
                               weeklyDay:
-                                choice.kind === 'weekly' ? choice.day : null
+                                choice.kind === 'weekly' ? choice.day : null,
+                              // Choosing a weekday also sets its next deadline,
+                              // matching the add-task form.
+                              ...(choice.kind === 'weekly'
+                                ? { dueAt: weeklyDueIso(choice.day, now) }
+                                : {})
                             }))
                           }
                         />
@@ -1297,6 +1361,7 @@ function Panel() {
               orbBusy={orbBusy}
               orbMessage={orbMessage}
               onChange={changeSettings}
+              onPreview={previewSettings}
               onPickOrb={() => void pickOrb()}
               onResetOrb={() => void resetOrb()}
             />
@@ -1480,7 +1545,6 @@ function Panel() {
             </div>
           </div>
         )}
-        <div className="sheet-scan" aria-hidden="true" />
       </div>
     </div>
   )

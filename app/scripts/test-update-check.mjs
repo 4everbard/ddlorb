@@ -27,11 +27,11 @@ assert.throws(() => compareVersions('not-a-version', '0.1.0'))
 // 2. Feed validation.
 const feed = parseUpdateFeed({
   version: 'v0.2.0',
-  downloadUrl: 'https://example.com/MIKUBOARD-0.2.0-win.zip',
+  downloadUrl: 'https://example.com/DDLORB-0.2.0-win.zip',
   notes: '修复了一些问题'
 })
 assert.equal(feed.version, '0.2.0')
-assert.equal(feed.downloadUrl, 'https://example.com/MIKUBOARD-0.2.0-win.zip')
+assert.equal(feed.downloadUrl, 'https://example.com/DDLORB-0.2.0-win.zip')
 assert.equal(feed.notes, '修复了一些问题')
 assert.throws(() => parseUpdateFeed({ version: '0.2.0' }))
 assert.throws(() =>
@@ -128,5 +128,26 @@ try {
 } finally {
   await new Promise((resolve) => server.close(resolve))
 }
+
+// 5. A server that sends headers and then stalls mid-body must still time out.
+//    The abort timer has to stay alive while response.json() is being read.
+const stalledBody = await checkUpdateFeed({
+  feedUrl: 'https://example.com/version.json',
+  currentVersion: '0.2.2',
+  timeoutMs: 40,
+  fetchImpl: async (_url, init) => ({
+    ok: true,
+    status: 200,
+    json: () =>
+      new Promise((_resolve, reject) => {
+        const abort = () =>
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        if (init.signal.aborted) abort()
+        else init.signal.addEventListener('abort', abort, { once: true })
+      })
+  })
+})
+assert.equal(stalledBody.status, 'error')
+assert.match(stalledBody.error, /超时/)
 
 console.log('update-check tests passed')
