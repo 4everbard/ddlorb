@@ -1,6 +1,6 @@
 # DDLORB
 
-v0.2.3-trial.5（本地试用构建，公开下载仍为 v0.2.2）
+v0.2.3
 
 ## 它是什么
 
@@ -33,7 +33,7 @@ v0.2.3-trial.5（本地试用构建，公开下载仍为 v0.2.2）
 
 ## 下载与安装
 
-**[下载 DDLORB 0.2.2](https://github.com/4everbard/ddlorb/releases/latest)**（Windows 便携版，约 137 MB）
+**[下载 DDLORB 0.2.3](https://github.com/4everbard/ddlorb/releases/latest)**（Windows 便携版，约 136 MB）
 
 解压后双击 `DDLORB.exe` 即可。
 
