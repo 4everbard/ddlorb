@@ -613,6 +613,14 @@ function createPanelWindow(): void {
     debug('panel context menu suppressed')
     event.preventDefault()
   })
+  // The header uses `-webkit-app-region: drag`, so Windows treats a right-click
+  // there as a native title-bar right-click and shows its system menu
+  // (Restore / Move / Size / Minimize / Maximize / Close). The renderer's
+  // contextmenu event never sees that path; cancel the window-level event.
+  panelWindow.on('system-context-menu', (event) => {
+    debug('panel system context menu suppressed')
+    event.preventDefault()
+  })
   panelWindow.webContents.on('did-fail-load', (_event, code, description) => {
     debug(`panel did-fail-load ${code} ${description}`)
   })
