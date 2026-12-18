@@ -195,6 +195,19 @@ function Panel() {
     return () => window.clearInterval(timer)
   }, [])
 
+  // Right-clicking the panel is intentionally inert, including portals that
+  // render outside .panel-root (date/time/repeat menus).
+  useEffect(() => {
+    const blockContextMenu = (event: MouseEvent): void => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener('contextmenu', blockContextMenu, true)
+    return () => {
+      window.removeEventListener('contextmenu', blockContextMenu, true)
+    }
+  }, [])
+
   // Escape is owned entirely by the renderer (the main process no longer hides
   // the panel on a global key event). Priority: confirm layer → link layer →
   // open popover (its own listener closes it) → text field → close the panel.
@@ -905,7 +918,10 @@ function Panel() {
   }
 
   return (
-    <div className="panel-root">
+    <div
+      className="panel-root"
+      onContextMenu={(event) => event.preventDefault()}
+    >
       <div className="sheet">
         <div className="sheet-grid" aria-hidden="true" />
         <header className="head">
@@ -1086,6 +1102,7 @@ function Panel() {
                 key={task.id}
                 data-task-id={task.id}
                 onClick={(event) => {
+                  if (event.button !== 0) return
                   const target = event.target as HTMLElement
                   // The whole card is the click target now (including its
                   // padding and the gap to the drag handle). Only real controls

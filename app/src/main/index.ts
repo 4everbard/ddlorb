@@ -607,6 +607,12 @@ function createPanelWindow(): void {
 
   panelWindow.setAlwaysOnTop(true, 'screen-saver')
   lockDownNavigation(panelWindow)
+  // Right-clicking the panel is intentionally inert: no native edit menu and
+  // no custom context menu.
+  panelWindow.webContents.on('context-menu', (event) => {
+    debug('panel context menu suppressed')
+    event.preventDefault()
+  })
   panelWindow.webContents.on('did-fail-load', (_event, code, description) => {
     debug(`panel did-fail-load ${code} ${description}`)
   })
@@ -1077,10 +1083,6 @@ function showBallContextMenu(): void {
         setBallVisible(false)
       }
     },
-    {
-      label: '打开面板',
-      click: () => openPanel()
-    },
     { type: 'separator' },
     {
       label: '退出 DDLORB',
@@ -1090,6 +1092,11 @@ function showBallContextMenu(): void {
       }
     }
   ])
+  debug(
+    `ball menu items=${menu.items
+      .map((item) => item.label || '-')
+      .join('|')}`
+  )
   menu.popup({ window: ballWindow })
 }
 
