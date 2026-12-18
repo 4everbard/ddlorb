@@ -540,23 +540,6 @@ export function SettingsView({
           </span>
           <span>开机自启</span>
         </button>
-        <button
-          className={`set-switch ${settings.hardwareAcceleration ? 'on' : ''}`}
-          type="button"
-          role="switch"
-          aria-checked={settings.hardwareAcceleration}
-          onClick={() =>
-            onChange({ hardwareAcceleration: !settings.hardwareAcceleration })
-          }
-        >
-          <span className="set-switch-track" aria-hidden="true">
-            <span className="set-switch-thumb" />
-          </span>
-          <span>硬件加速（重启后生效）</span>
-        </button>
-        <p className="set-card-hint">
-          开启后由显卡渲染动画，通常更省 CPU。若开启后程序没能正常启动，下次启动会自动切回软件渲染。修改后请重新启动 DDLORB。
-        </p>
         <div className="set-system-actions">
           <button
             className="set-orb-pick"

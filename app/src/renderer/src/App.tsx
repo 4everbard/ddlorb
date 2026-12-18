@@ -127,7 +127,6 @@ function Panel() {
   } = useTasks()
   // Shown under the wordmark instead of a hardcoded release number.
   const [appVersion, setAppVersion] = useState('')
-  const [gpuNotice, setGpuNotice] = useState<string | null>(null)
   const [tab, setTab] = useState<TabKey>('tasks')
   const [multiSelect, setMultiSelect] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -294,9 +293,7 @@ function Panel() {
     void window.ddlorb?.app
       ?.getStatus()
       .then((status) => {
-        if (!alive) return
-        setAppVersion(status.version)
-        if (status.gpuFallbackNotice) setGpuNotice(status.gpuFallbackNotice)
+        if (alive) setAppVersion(status.version)
       })
       .catch(() => {
         // Leave the label empty rather than print a wrong number.
@@ -939,20 +936,6 @@ function Panel() {
           </button>
         </header>
 
-        {gpuNotice && (
-          <div className="data-notice" role="alert">
-            <span className="data-notice-text">{gpuNotice}</span>
-            <button
-              className="data-notice-close"
-              type="button"
-              aria-label="关闭提示"
-              title="关闭提示"
-              onClick={() => setGpuNotice(null)}
-            >
-              ×
-            </button>
-          </div>
-        )}
         {dataNotice && (
           <div className="data-notice" role="alert">
             <span className="data-notice-text">{dataNotice.message}</span>
