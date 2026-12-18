@@ -17,6 +17,7 @@
     "src/shared/settings.ts",
     "src/shared/tasks.ts",
     "src/shared/update.ts",
-    "src/renderer/src/theme.ts"
+    "src/renderer/src/theme.ts",
+    "src/renderer/src/orb-fit.ts"
   ]
 }

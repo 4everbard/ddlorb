@@ -114,7 +114,12 @@ export function normalizeSettings(input: unknown): Settings {
       ? input.orbImage.trim()
       : null
   const orbZoom = clampNumber(input.orbZoom, 1, 3, 1)
-  const maxOffset = (orbZoom - 1) * 50
+  // The renderer owns the real pan limit (orb-fit.ts panLimit): it is the only
+  // side that knows the picture's aspect ratio. This is just a sanity bound so
+  // a garbled settings.json cannot carry absurd numbers. The old formula
+  // (orbZoom - 1) * 50 assumed a square picture that exactly fills the circle
+  // at zoom 1, which is wrong for every non-square upload.
+  const maxOffset = 1000
   return {
     skin: cleanSkin(input.skin),
     accentColor: cleanColor(input.accentColor),

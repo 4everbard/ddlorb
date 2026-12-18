@@ -542,6 +542,17 @@ try {
   assert.equal(settings.save({ skin: 'mist' }).skin, 'mist')
   assert.equal(settings.save({ skin: 'neon' }).skin, 'night')
 
+  // A non-square picture already overflows at zoom 1, so an offset is legal
+  // there. The renderer clamps it to the real pan limit; saving must not zero it.
+  assert.equal(settings.save({ orbImage: 'orb.png', orbZoom: 1, orbX: 100 }).orbX, 100)
+  assert.equal(settings.save({ orbZoom: 1, orbX: -100, orbY: 60 }).orbY, 60)
+  // Still a numeric sanity bound.
+  assert.equal(settings.save({ orbZoom: 3, orbX: 99999 }).orbX, 1000)
+  assert.equal(settings.save({ orbZoom: 3, orbY: -99999 }).orbY, -1000)
+  // Zoom itself stays 1..3.
+  assert.equal(settings.save({ orbZoom: 10 }).orbZoom, 3)
+  assert.equal(settings.save({ orbZoom: 0 }).orbZoom, 1)
+
   const savedColors = settings.save({
     accentColor: '#39C5BB',
     foregroundColor: '#FFFFFF'
@@ -595,10 +606,13 @@ try {
 
   assert.equal(settings.save({ orbZoom: 1.05 }).orbZoom, 1.05)
 
+  // Offsets are only sanity-bounded here (±1000); orb-fit.ts applies the real
+  // pan limit, because only the renderer knows the picture's aspect ratio.
   const clampedCrop = settings.save({ orbZoom: 9, orbX: 999, orbY: -999 })
   assert.equal(clampedCrop.orbZoom, 3)
-  assert.equal(clampedCrop.orbX, 100)
-  assert.equal(clampedCrop.orbY, -100)
+  assert.equal(clampedCrop.orbX, 999)
+  assert.equal(clampedCrop.orbY, -999)
+  assert.equal(settings.save({ orbX: 5000 }).orbX, 1000)
 
   // v0.2.1: the floating ball remembers where it was dropped. Negative
   // coordinates are valid (a monitor left of the primary one).
