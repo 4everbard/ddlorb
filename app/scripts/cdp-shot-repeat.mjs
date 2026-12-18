@@ -94,16 +94,36 @@ spawnSync('node', ['scripts/start-electron.mjs'], {
   stdio: 'ignore'
 })
 
-let panelTarget = null
+let targets = []
 for (let i = 0; i < 60; i++) {
   try {
-    const list = await fetch(`${endpoint}/json/list`).then((r) => r.json())
-    panelTarget = list.find((t) => t.url.includes('win=panel'))
-    if (panelTarget) break
+    targets = await fetch(`${endpoint}/json/list`).then((r) => r.json())
+    if (targets.some((t) => t.url.includes('win=ball'))) break
   } catch {
     // The port is not up yet.
   }
   await sleep(250)
+}
+const ballTarget = targets.find((t) => t.url.includes('win=ball'))
+if (!ballTarget) {
+  stopApp()
+  throw new Error('ball target not found')
+}
+// The panel is created lazily on first open; ask the ball renderer to open it.
+const bootPage = new Page(ballTarget.webSocketDebuggerUrl)
+await bootPage.open()
+await bootPage.evaluate('window.ddlorb.openPanel(); true')
+bootPage.close()
+
+let panelTarget = null
+for (let i = 0; i < 100 && !panelTarget; i++) {
+  try {
+    const list = await fetch(`${endpoint}/json/list`).then((r) => r.json())
+    panelTarget = list.find((t) => t.url.includes('win=panel'))
+  } catch {
+    // still starting
+  }
+  if (!panelTarget) await sleep(100)
 }
 if (!panelTarget) {
   stopApp()

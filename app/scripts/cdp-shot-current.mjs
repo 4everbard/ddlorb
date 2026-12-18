@@ -193,10 +193,7 @@ async function main() {
   for (let i = 0; i < 150; i += 1) {
     try {
       targets = await fetch(`${endpoint}/json/list`).then((r) => r.json())
-      if (
-        targets.some((t) => t.url.includes('win=panel')) &&
-        targets.some((t) => t.url.includes('win=ball'))
-      ) {
+      if (targets.some((t) => t.url.includes('win=ball'))) {
         break
       }
     } catch {
@@ -204,13 +201,21 @@ async function main() {
     }
     await sleep(200)
   }
-  const panelTarget = targets.find((t) => t.url.includes('win=panel'))
   const ballTarget = targets.find((t) => t.url.includes('win=ball'))
-  if (!panelTarget || !ballTarget) throw new Error('window targets missing')
-  const panel = new Page(panelTarget.webSocketDebuggerUrl)
+  if (!ballTarget) throw new Error('ball window target missing')
   const ball = new Page(ballTarget.webSocketDebuggerUrl)
-  await panel.open()
   await ball.open()
+  // The panel is created lazily on first open; ask the ball renderer to open it.
+  await ball.evaluate('window.ddlorb.openPanel(); true')
+  let panelTarget = null
+  for (let i = 0; i < 100 && !panelTarget; i += 1) {
+    targets = await fetch(`${endpoint}/json/list`).then((r) => r.json())
+    panelTarget = targets.find((t) => t.url.includes('win=panel'))
+    if (!panelTarget) await sleep(100)
+  }
+  if (!panelTarget) throw new Error('panel window target missing')
+  const panel = new Page(panelTarget.webSocketDebuggerUrl)
+  await panel.open()
   await sleep(900)
   await panel.evaluate(DEMO)
   await panel.send('Page.reload', { ignoreCache: true })

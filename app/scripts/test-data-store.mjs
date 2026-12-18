@@ -538,10 +538,19 @@ try {
   assert.equal(defaults.ballX, null)
   assert.equal(defaults.ballY, null)
   assert.equal(defaults.ballDisplayId, null)
+  assert.equal(defaults.hardwareAcceleration, true)
   // The skin is a closed set; anything else falls back to the dark default.
   assert.equal(defaults.skin, 'night')
   assert.equal(settings.save({ skin: 'mist' }).skin, 'mist')
   assert.equal(settings.save({ skin: 'neon' }).skin, 'night')
+  assert.equal(
+    settings.save({ hardwareAcceleration: false }).hardwareAcceleration,
+    false
+  )
+  assert.equal(
+    settings.save({ hardwareAcceleration: 'not-a-boolean' }).hardwareAcceleration,
+    true
+  )
 
   // A non-square picture already overflows at zoom 1, so an offset is legal
   // there. The renderer clamps it to the real pan limit; saving must not zero it.
@@ -572,6 +581,7 @@ try {
     'ballX',
     'ballY',
     'foregroundColor',
+    'hardwareAcceleration',
     'headerBadge',
     'headerTitle',
     'orbImage',

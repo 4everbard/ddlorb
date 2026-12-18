@@ -47,10 +47,6 @@ import type { BoardData, DataNotice } from '../shared/tasks'
 import { PANEL_DESIGN, fitPanelToWorkArea } from '../shared/panel-fit'
 import type { UpdateCheckResult } from '../shared/update'
 
-// Oray / some remote-desktop display drivers make Chromium's GPU process
-// crash before app.whenReady(). A small tray UI does not need GPU rendering.
-app.disableHardwareAcceleration()
-
 const DEBUG = process.env.DDLORB_DEBUG === '1'
 const LOG_MAX_BYTES = 1024 * 1024
 
@@ -128,6 +124,50 @@ if (userDataOverride) {
   }
 }
 
+// Hardware acceleration is a persisted setting and Chromium must know before
+// app.whenReady, so the settings store is created here already (and reused in
+// whenReady). `--disable-gpu` is the emergency switch for problem machines.
+const settingsStore = createSettingsStore(app.getPath('userData'))
+const startupSettings = settingsStore.load()
+const gpuFallbackMarker = join(app.getPath('userData'), 'gpu-startup.pending')
+const gpuDisabledByCli = process.argv.includes('--disable-gpu')
+let gpuFallbackNotice: string | null = null
+let gpuProbePending = false
+let gpuAccelerationEnabled = startupSettings.hardwareAcceleration
+
+if (gpuDisabledByCli || !startupSettings.hardwareAcceleration) {
+  gpuAccelerationEnabled = false
+  try {
+    if (existsSync(gpuFallbackMarker)) unlinkSync(gpuFallbackMarker)
+  } catch {
+    // A stale probe marker is harmless if it cannot be removed right now.
+  }
+} else if (existsSync(gpuFallbackMarker)) {
+  // The previous launch with hardware acceleration never reached the end of
+  // startup. Fall back to software rendering this time and remember that choice.
+  gpuAccelerationEnabled = false
+  gpuFallbackNotice =
+    '上次开启硬件加速时程序没能正常启动，本次已自动切回软件渲染。可在「设置 → 系统」中重新开启硬件加速（需要重启 DDLORB）。'
+  try {
+    settingsStore.save({ hardwareAcceleration: false })
+  } catch {
+    // Still run this session in software mode even if the setting cannot be saved.
+  }
+  try {
+    unlinkSync(gpuFallbackMarker)
+  } catch {
+    // ignore
+  }
+} else {
+  gpuProbePending = true
+  try {
+    writeFileSync(gpuFallbackMarker, `${new Date().toISOString()}\n`, 'utf8')
+  } catch {
+    // Without a writable profile the automatic fallback is unavailable.
+  }
+}
+if (!gpuAccelerationEnabled) app.disableHardwareAcceleration()
+
 const TRAY_ICON =
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABtklEQVR4nO2bMVbEMAxEpXnchioFBW/rbek5B+fgHPTbUvO2oKDiPPCoySaOrRk7sX+ZTTQa2YkSZ2M2GAwGg35xpdjjx/tP6r7X01mSm7dkukYxvFXTqmL4XoyzCgHboflIPezRfKSu106g9imBI5gvyQdKMTY5eUEhomRrfrDOwZFGPydPZwRd4+vp+eZv0+VN2hlcZX7JNLMYa0WACcgxX3LcFpw5+pEGSmbD0iyAkYgePdZsACMoK1lGXByh7a2x5APRYuwLV3R8RAZTXLWjde5qTf+X789/217vH2h6f37mugGsAnPml7YzgXparplMLULUaQATkmpOORNgnQPrHFjnwDoHSrHUPs+8H6AVYEp8XF0zl2o+auUIVoFbJpUjv3orfD2dnXk7rDZ7a1EEkSKRC5oqHVgw7CJEx0cLf1NhI18TnEizgBEXRiI6WVZRPWWn0m5Q8uhaaryJFyNTpglFV/HUHbt+N7jHZfLUDgZG0NpsyRPWOdh6QOuzYGt+UIioyMkLSjEmufl4hHjN7lA6EGghiZq6iElFX4QoPTcC3X4vMEeXX4zs6ZuhwWAwsJ75BciByU2Dw8F6AAAAAElFTkSuQmCC'
 
@@ -144,6 +184,8 @@ const APP_USER_MODEL_ID = app.isPackaged ? APP_ID : `${APP_ID}.dev`
 
 let ballWindow: BrowserWindow | null = null
 let panelWindow: BrowserWindow | null = null
+let panelReady = false
+let panelOpenRequested = false
 let tray: Tray | null = null
 let loginItem: LoginItemController | null = null
 let updateResult: UpdateCheckResult | null = null
@@ -185,15 +227,25 @@ const hasLock =
     : app.requestSingleInstanceLock()
 debug(`singleInstanceLock=${hasLock}`)
 if (!hasLock) {
+  if (gpuProbePending) {
+    try {
+      unlinkSync(gpuFallbackMarker)
+    } catch {
+      // ignore
+    }
+  }
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (panelWindow) openPanel()
+    openPanel()
   })
 }
 
 app.setAppUserModelId(APP_USER_MODEL_ID)
 debug(`appUserModelId=${APP_USER_MODEL_ID}`)
+log(
+  `gpu acceleration=${gpuAccelerationEnabled} setting=${startupSettings.hardwareAcceleration} cliDisable=${gpuDisabledByCli} probe=${gpuProbePending}`
+)
 
 function preloadPath(): string {
   return join(__dirname, '../preload/index.js')
@@ -583,7 +635,7 @@ function createBallWindow(settings: SettingsStore): void {
 }
 
 function createPanelWindow(): void {
-  panelWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: PANEL_WIDTH,
     height: PANEL_HEIGHT,
     show: false,
@@ -604,20 +656,38 @@ function createPanelWindow(): void {
       sandbox: true
     }
   })
+  panelWindow = win
+  panelReady = false
 
-  panelWindow.setAlwaysOnTop(true, 'screen-saver')
-  lockDownNavigation(panelWindow)
-  panelWindow.webContents.on('did-fail-load', (_event, code, description) => {
+  win.setAlwaysOnTop(true, 'screen-saver')
+  lockDownNavigation(win)
+  win.webContents.on('did-fail-load', (_event, code, description) => {
     debug(`panel did-fail-load ${code} ${description}`)
   })
-  loadWindow(panelWindow, 'panel')
-
-  panelWindow.on('close', (event) => {
-    if (!isQuitting) {
-      event.preventDefault()
-      panelWindow?.hide()
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed() || panelWindow !== win) return
+    panelReady = true
+    debug('panel ready-to-show')
+    if (panelOpenRequested) {
+      panelOpenRequested = false
+      openPanel()
     }
   })
+
+  win.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault()
+      win.hide()
+    }
+  })
+  win.on('closed', () => {
+    if (panelWindow === win) {
+      panelWindow = null
+      panelReady = false
+      panelOpenRequested = false
+    }
+  })
+  loadWindow(win, 'panel')
 }
 
 function positionPanel(): void {
@@ -653,8 +723,18 @@ function positionPanel(): void {
 }
 
 function openPanel(): void {
-  if (!panelWindow) return
+  if (!panelWindow || panelWindow.isDestroyed()) {
+    panelOpenRequested = true
+    createPanelWindow()
+    return
+  }
   debug('openPanel')
+  if (!panelReady) {
+    panelOpenRequested = true
+    debug('openPanel waiting for first paint')
+    return
+  }
+  panelOpenRequested = false
   if (panelWindow.isVisible()) {
     panelWindow.focus()
     return
@@ -688,6 +768,7 @@ function openPanel(): void {
 
 function closePanel(): void {
   debug('closePanel')
+  panelOpenRequested = false
   if (panelRevealTimer) {
     clearTimeout(panelRevealTimer)
     panelRevealTimer = null
@@ -702,7 +783,10 @@ function closePanel(): void {
 }
 
 function togglePanel(): void {
-  if (!panelWindow) return
+  if (!panelWindow || panelWindow.isDestroyed()) {
+    openPanel()
+    return
+  }
   if (panelWindow.isVisible()) closePanel()
   else openPanel()
 }
@@ -739,7 +823,8 @@ function currentAppStatus(): AppStatus {
     updateStatus: updateResult?.status ?? 'idle',
     latestVersion: updateResult?.latestVersion ?? null,
     updateFeedConfigured: Boolean(UPDATE_FEED_URL),
-    lastUpdateCheck: updateResult?.checkedAt ?? null
+    lastUpdateCheck: updateResult?.checkedAt ?? null,
+    gpuFallbackNotice
   }
 }
 
@@ -1579,7 +1664,6 @@ app.whenReady().then(() => {
   const dataDir = join(app.getPath('userData'), 'data')
   updateStateStore = createUpdateStateStore(dataDir)
   const store = createTaskStore(dataDir)
-  const settingsStore = createSettingsStore(app.getPath('userData'))
   debug(`settings store ${settingsStore.file}`)
   // A settings entry without its file (manually deleted, failed copy) would
   // otherwise leave the UI claiming a custom orb that cannot be rendered.
@@ -1608,7 +1692,6 @@ app.whenReady().then(() => {
   registerIpc(store, settingsStore)
 
   createBallWindow(settingsStore)
-  createPanelWindow()
   try {
     createTray()
   } catch (error) {
@@ -1616,6 +1699,17 @@ app.whenReady().then(() => {
     debug(`tray failed: ${String(error)}`)
   }
   log('windows + tray created')
+  if (gpuProbePending) {
+    // This launch reached the end of startup with GPU acceleration enabled, so
+    // the next launch should try it again rather than falling back.
+    gpuProbePending = false
+    try {
+      unlinkSync(gpuFallbackMarker)
+    } catch {
+      // ignore
+    }
+    debug('hardware acceleration startup probe succeeded')
+  }
 
   // Unplugging a monitor must not strand the ball off-screen. Re-clamp (and
   // persist) whenever the display topology changes.
@@ -1657,7 +1751,6 @@ app.whenReady().then(() => {
   }, 60_000)
 
   app.on('activate', () => {
-    if (!panelWindow) createPanelWindow()
     openPanel()
   })
 

@@ -29,6 +29,8 @@ export type Settings = {
   ballY: number | null
   /** Display the ball was last dropped on; used to survive monitor changes. */
   ballDisplayId: number | null
+  /** Let Chromium use the GPU; read before app ready, so changes need a restart. */
+  hardwareAcceleration: boolean
 }
 
 /**
@@ -58,7 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   headerTitle: 'DASHBOARD',
   ballX: null,
   ballY: null,
-  ballDisplayId: null
+  ballDisplayId: null,
+  hardwareAcceleration: true
 }
 
 /** Screen coordinates are DIPs; keep absurd values out of the window manager. */
@@ -133,6 +136,7 @@ export function normalizeSettings(input: unknown): Settings {
     headerTitle: cleanLabel(input.headerTitle, 20, 'DASHBOARD'),
     ballX: cleanBallCoord(input.ballX),
     ballY: cleanBallCoord(input.ballY),
-    ballDisplayId: cleanDisplayId(input.ballDisplayId)
+    ballDisplayId: cleanDisplayId(input.ballDisplayId),
+    hardwareAcceleration: input.hardwareAcceleration !== false
   }
 }

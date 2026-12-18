@@ -18,4 +18,6 @@ export type AppStatus = {
   latestVersion: string | null
   updateFeedConfigured: boolean
   lastUpdateCheck: string | null
+  /** Non-null when this launch fell back after a hardware-acceleration failure. */
+  gpuFallbackNotice: string | null
 }
