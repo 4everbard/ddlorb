@@ -40,6 +40,7 @@ declare global {
       openPanel: () => void
       closePanel: () => void
       togglePanel: () => void
+      showBallMenu: () => void
       dragStart: () => void
       dragEnd: () => Promise<boolean>
       quit: () => void

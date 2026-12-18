@@ -20,7 +20,6 @@ import { applyTheme } from './theme'
  * own data needs - it only reads the board and never edits it.
  */
 export function Ball() {
-  const [hover, setHover] = useState(false)
   const [orbUrl, setOrbUrl] = useState<string | null>(null)
   const [orbCrop, setOrbCrop] = useState({ zoom: 1, x: 0, y: 0 })
   const [orbRing, setOrbRing] = useState(true)
@@ -170,12 +169,14 @@ export function Ball() {
 
   return (
     <div
-      className={`ball-root ${hover ? 'hover' : ''}`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="ball-root"
       onPointerDown={onPointerDown}
       onPointerUp={(event) => finishDrag(event, true)}
       onPointerCancel={(event) => finishDrag(event, false)}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        window.ddlorb?.showBallMenu?.()
+      }}
       aria-label={`DDLORB 悬浮球，${summary.remaining} 件待办，进度 ${summary.pct}%，单击打开`}
     >
       <div

@@ -1061,6 +1061,38 @@ function refreshTrayMenu(): void {
   }
 }
 
+/**
+ * Right-clicking the ball opens this native menu. The ring itself is
+ * click-through whenever the pointer is outside it; the hover poll makes the
+ * window interactive before the right button goes down, so this event is
+ * delivered only for the visible orb area.
+ */
+function showBallContextMenu(): void {
+  if (!ballWindow || ballWindow.isDestroyed()) return
+  debug('ball context menu requested')
+  const menu = Menu.buildFromTemplate([
+    {
+      label: '隐藏悬浮球',
+      click: () => {
+        setBallVisible(false)
+      }
+    },
+    {
+      label: '打开面板',
+      click: () => openPanel()
+    },
+    { type: 'separator' },
+    {
+      label: '退出 DDLORB',
+      click: () => {
+        isQuitting = true
+        app.quit()
+      }
+    }
+  ])
+  menu.popup({ window: ballWindow })
+}
+
 function broadcastTasks(
   source: WebContents | null,
   data: BoardData
@@ -1340,6 +1372,17 @@ function registerIpc(store: TaskStore, settings: SettingsStore): void {
 
   ipcMain.on('ball:set-ignore', (_event, ignore: boolean) => {
     applyBallIgnore(Boolean(ignore))
+  })
+
+  ipcMain.on('ball:show-menu', (event) => {
+    if (
+      !ballWindow ||
+      ballWindow.isDestroyed() ||
+      event.sender.id !== ballWindow.webContents.id
+    ) {
+      return
+    }
+    showBallContextMenu()
   })
 
   ipcMain.on('panel:open', () => openPanel())

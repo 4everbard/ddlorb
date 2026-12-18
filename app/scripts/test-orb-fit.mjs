@@ -109,6 +109,15 @@ assert.equal(normalizeSettings({ orbX: 1e15 }).orbX, 1_000_000_000)
     !/border-radius\s*:\s*(50%|[0-9.]+%)/.test(rule[1]),
     '.orb-art must not clip a stretched image with a percentage border radius'
   )
+  // The spinning ring is a liked part of the design; only the hover-scale
+  // enlargement was unwanted. Keep both preferences pinned by a regression test.
+  const ringRule = /\.orb-ring\s*\{([^}]*)\}/.exec(css)
+  assert.ok(ringRule, '.orb-ring rule must exist')
+  assert.match(ringRule[1], /animation\s*:\s*spin\s+32s\s+linear\s+infinite/)
+  assert.ok(
+    !css.includes('.ball-root.hover .orb'),
+    'hovering the ball must not enlarge it'
+  )
 }
 
 console.log('orb-fit tests passed')

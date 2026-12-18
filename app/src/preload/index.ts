@@ -124,6 +124,9 @@ const api = {
   togglePanel: (): void => {
     ipcRenderer.send('panel:toggle')
   },
+  showBallMenu: (): void => {
+    ipcRenderer.send('ball:show-menu')
+  },
   dragStart: (): void => {
     ipcRenderer.send('ball:drag-start')
   },

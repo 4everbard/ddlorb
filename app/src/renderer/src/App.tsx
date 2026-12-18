@@ -1085,6 +1085,24 @@ function Panel() {
                 }`}
                 key={task.id}
                 data-task-id={task.id}
+                onClick={(event) => {
+                  const target = event.target as HTMLElement
+                  // The whole card is the click target now (including its
+                  // padding and the gap to the drag handle). Only real controls
+                  // and the expanded detail panel keep their own behavior.
+                  if (
+                    target.closest(
+                      'button, input, textarea, select, a, .bar, .task-detail, [role="button"], [role="switch"], [role="option"], [role="radio"]'
+                    )
+                  ) {
+                    return
+                  }
+                  if (multiSelect) {
+                    toggleSelected(task.id)
+                    return
+                  }
+                  toggleOpen(task.id)
+                }}
               >
                 <div className="task-row">
                   <button
@@ -1104,18 +1122,7 @@ function Panel() {
                           : `完成 ${task.title}`
                     }
                   />
-                  <div
-                    className="task-main"
-                    onClick={(event) => {
-                      const target = event.target as HTMLElement
-                      if (target.closest('input, button, .bar')) return
-                      if (multiSelect) {
-                        toggleSelected(task.id)
-                        return
-                      }
-                      toggleOpen(task.id)
-                    }}
-                  >
+                  <div className="task-main">
                     <div className="task-top">
                       {editingTaskId === task.id ? (
                         <input
@@ -1545,6 +1552,7 @@ function Panel() {
             </div>
           </div>
         )}
+        <div className="sheet-scan" aria-hidden="true" />
       </div>
     </div>
   )
